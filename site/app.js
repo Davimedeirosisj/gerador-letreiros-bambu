@@ -101,8 +101,42 @@ function setDownload(id, content, filename, type) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   link.href = url;
   link.dataset.url = url;
+  link.dataset.mime = type;
+  link._fileContent = content;
+  link._fileName = filename;
   link.download = filename;
 }
+
+async function saveForDevice(link) {
+  const content = link._fileContent;
+  const filename = link._fileName || link.download || 'arquivo-letreiro.txt';
+  const type = link.dataset.mime || 'application/octet-stream';
+  if (!content) return;
+  const file = new File([content], filename, { type });
+  const canShareFile = navigator.share && navigator.canShare && navigator.canShare({ files: [file] });
+  if (canShareFile) {
+    try {
+      await navigator.share({ files: [file], title: filename, text: 'Arquivo gerado pelo Gerador de Letreiros Bambu' });
+      return;
+    } catch (error) {
+      if (error?.name === 'AbortError') return;
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const opened = window.open(url, '_blank', 'noopener');
+  if (!opened) window.location.href = url;
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+['downloadBriefing', 'downloadScad', 'downloadSvg'].forEach((id) => {
+  $(id).addEventListener('click', (event) => {
+    const isMobile = window.matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
+    if (isMobile) {
+      event.preventDefault();
+      saveForDevice(event.currentTarget);
+    }
+  });
+});
 
 function updateProject(event) {
   if (event) event.preventDefault();
