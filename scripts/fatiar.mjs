@@ -9,7 +9,28 @@ const processes = {
   '0.6': ['0.30mm Standard', '0.36mm Draft', '0.18mm Fine'],
   '0.8': ['0.40mm Standard', '0.48mm Draft', '0.24mm Fine']
 };
+const filamentColors = {
+  'PLA Matte · Preto': '#292929',
+  'PLA Basic · Branco': '#F1F1EB',
+  'PETG · Preto': '#252C34',
+  'ASA · Preto': '#292929',
+  'ABS · Branco': '#E8E8DD',
+  'TPU · Preto': '#303030',
+  'PLA Translucent · Branco': '#DCF2E8',
+  'PETG Translucent · Branco': '#C9E8F0',
+  'TPU · Translúcido': '#CADDC5'
+};
 const parse = async (name) => JSON.parse((await readFile(name, 'utf8')).replace(/^\uFEFF/, ''));
+
+function withProjectColor(filament, materialName) {
+  const color = filamentColors[materialName] ?? (materialName?.includes('Translucent') ? '#C9E8F0' : '#252C34');
+  return {
+    ...filament,
+    filament_colour: [color],
+    default_filament_colour: [color],
+    extruder_colour: [color]
+  };
+}
 
 async function preset(folder, name, ancestors = []) {
   if (ancestors.includes(name) || /[\\/:]/.test(name)) throw new Error(`Herança de perfil inválida: ${name}`);
@@ -64,7 +85,7 @@ async function run() {
     if (!Number.isSafeInteger(plate.mesa) || !/^3mf\/mesa-\d+\.3mf$/.test(plate.modelo) || !archive[plate.modelo]) throw new Error('3MF de mesa inválido ou ausente.');
     if (!['PLA','PETG'].includes(plate.material)) throw new Error(`Mesa ${plate.mesa}: selecione manualmente o perfil de ${plate.material} no Bambu Studio.`);
     const filmName = `Generic ${plate.material} @BBL A1${job.bico_mm === 0.2 ? ' 0.2 nozzle' : ''}`;
-    const filament = await preset(join(profiles,'filament'), filmName);
+    const filament = withProjectColor(await preset(join(profiles,'filament'), filmName), plate.filamento);
     if (!(Number(filament.filament_density?.[0]) > 0) || filament.filament_type?.[0] !== plate.material) throw new Error('Perfil de filamento inválido.');
     const name = `mesa-${String(plate.mesa).padStart(2, '0')}`;
     const working = await mkdtemp(join(directory, `trab-${name}-`));
@@ -79,9 +100,13 @@ async function run() {
     if (code !== 0 || report?.return_code !== 0) throw new Error(report?.error_string ?? `Bambu Studio retornou código ${code}.`);
     const sliced = await unpack(join(working,targetName));
     const config = JSON.parse(strFromU8(sliced['Metadata/project_settings.config']));
+    const expectedColor = filament.filament_colour[0];
     if (!sliced['Metadata/plate_1.gcode']?.length || config.printer_model !== model ||
         !config.printable_area.includes('256x256') || config.filament_type[0] !== plate.material || config.curr_bed_type !== bedType ||
-        !(Number(config.filament_density[0]) > 0)) throw new Error('O fatiador exportou parâmetros diferentes dos esperados.');
+        !(Number(config.filament_density[0]) > 0) || config.filament_colour?.[0]?.toUpperCase() !== expectedColor.toUpperCase() ||
+        config.extruder_colour?.[0]?.toUpperCase() !== expectedColor.toUpperCase()) {
+      throw new Error('O fatiador exportou parâmetros diferentes dos esperados, inclusive a cor do filamento.');
+    }
     const output = join(directory,targetName);
     await writeFile(output, await readFile(join(working,targetName)), { flag: 'wx' });
     const info = report.sliced_plates?.[0];

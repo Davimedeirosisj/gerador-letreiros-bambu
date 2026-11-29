@@ -204,7 +204,10 @@ function showFiles(payload) {
   });
   const zip = files.get(payload.zip.name).file;
   $('shareFiles').hidden = !navigator.share || !navigator.canShare?.({ files: [zip] });
-  $('generatedSummary').textContent = `${plan.options.name} · ${plan.plates.length} ${plan.plates.length === 1 ? 'mesa' : 'mesas'}. Abra os 3MF no Bambu Studio, confirme os filamentos e fatie.`;
+  const faceMaterial = plan.options.style === 'flat' || plan.options.face === 'Sem face'
+    ? 'sem tampa translúcida'
+    : `tampa/face ${plan.options.face}`;
+  $('generatedSummary').textContent = `${plan.options.name} · ${plan.plates.length} ${plan.plates.length === 1 ? 'mesa' : 'mesas'}. Corpo: ${plan.options.body}; ${faceMaterial}. Abra os 3MF no Bambu Studio, confirme os filamentos e fatie.`;
   $('generateResult').hidden = false;
   $('generateResult').focus({ preventScroll: true });
   $('generateResult').scrollIntoView({ block: 'start' });
