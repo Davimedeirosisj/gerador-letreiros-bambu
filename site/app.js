@@ -12,6 +12,98 @@ function friendlyMeasure(mm) {
   return `${(mm / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} cm`;
 }
 
+function getLayout(text, width, height) {
+  const safeText = text || 'GLOW';
+  const columns = Math.max(1, Math.ceil(width / 240));
+  const rows = Math.max(1, Math.ceil(height / 240));
+  const factors = Array.from(safeText).map((char) => {
+    if (char === ' ') return 0.38;
+    if ('Iiljt'.includes(char)) return 0.42;
+    if ('MWQG'.includes(char)) return 1.08;
+    if ('OCDSBU'.includes(char)) return 0.93;
+    return 0.78;
+  });
+  const totalFactor = factors.reduce((sum, value) => sum + value, 0) + Math.max(0, safeText.length - 1) * 0.12;
+  let cursor = 0;
+  const letters = Array.from(safeText).map((char, index) => {
+    const letterWidth = width * ((factors[index] + (index < safeText.length - 1 ? 0.12 : 0)) / totalFactor);
+    const start = cursor;
+    const end = cursor + letterWidth;
+    cursor = end;
+    const firstColumn = Math.floor(start / 240) + 1;
+    const lastColumn = Math.floor(Math.max(start, end - 0.01) / 240) + 1;
+    const firstRow = 1;
+    const lastRow = rows;
+    const pieces = [];
+    for (let row = firstRow; row <= lastRow; row += 1) {
+      for (let column = firstColumn; column <= Math.min(columns, lastColumn); column += 1) {
+        pieces.push({ row, column, part: pieces.length + 1 });
+      }
+    }
+    return { char: char === ' ' ? 'ESPAÇO' : char, start, end, firstColumn, lastColumn, pieces, split: pieces.length > 1 };
+  });
+  const plates = [];
+  for (let row = 1; row <= rows; row += 1) {
+    for (let column = 1; column <= columns; column += 1) {
+      const letters = [];
+      for (const letter of lettersForLayout(letters, safeText, factors, width, columns, row, column)) letters.push(letter);
+      plates.push({ number: (row - 1) * columns + column, row, column, letters });
+    }
+  }
+  return { columns, rows, plates, letters };
+}
+
+function lettersForLayout(existing, text, factors, width, columns, row, column) {
+  const totalFactor = factors.reduce((sum, value) => sum + value, 0) + Math.max(0, text.length - 1) * 0.12;
+  let cursor = 0;
+  return Array.from(text).map((char, index) => {
+    const letterWidth = width * ((factors[index] + (index < text.length - 1 ? 0.12 : 0)) / totalFactor);
+    const start = cursor;
+    const end = cursor + letterWidth;
+    cursor = end;
+    const firstColumn = Math.floor(start / 240) + 1;
+    const lastColumn = Math.floor(Math.max(start, end - 0.01) / 240) + 1;
+    if (column < firstColumn || column > lastColumn) return null;
+    const span = lastColumn > firstColumn;
+    const part = column - firstColumn + 1;
+    return { label: char === ' ' ? '␠' : char, split: span, part, total: lastColumn - firstColumn + 1 };
+  }).filter(Boolean);
+}
+
+function renderPlateMap(layout, height) {
+  $('divisionSummary').textContent = `${layout.plates.length} mesa${layout.plates.length === 1 ? '' : 's'} · ${layout.columns}×${layout.rows}`;
+  $('plateMap').innerHTML = layout.plates.map((plate) => {
+    const letters = plate.letters.length ? plate.letters.map((letter) => `<span class="plate-letter${letter.split ? ' split' : ''}" title="${letter.split ? `parte ${letter.part}/${letter.total}` : 'letra completa'}">${letter.label}${letter.split ? `<sup>${letter.part}</sup>` : ''}</span>`).join('') : '<small>Sem letra neste módulo</small>';
+    const note = plate.letters.some((letter) => letter.split) ? 'Tem emenda de letra neste módulo' : 'Módulo completo';
+    return `<article class="plate-card"><header><strong>Mesa ${plate.number}</strong><span>${Math.min(240, Math.round(240))}×${Math.min(240, Math.round(height))} mm</span></header><div class="plate-letters">${letters}</div><small>${note}</small></article>`;
+  }).join('');
+}
+
+function escapeScad(value) { return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"'); }
+
+function makeScad(project, layout) {
+  const text = escapeScad(project.texto);
+  return `// Gerador de Letreiros Bambu - arquivo paramétrico\n// Abra no OpenSCAD e altere "part" para body, face ou back.\n// Dimensões em milímetros. Mesas planejadas: ${layout.plates.length}.\ntext_value = "${text}";\nfont_name = "Liberation Sans:style=Bold";\nsign_width = ${project.dimensoes_mm.largura};\nsign_height = ${project.dimensoes_mm.altura};\ndepth = ${project.dimensoes_mm.profundidade};\nwall = 2.4;\nback = 2.4;\ndiffuser = 1.2;\npart = "body";\n\nmodule glyph_2d() { resize([sign_width, sign_height]) text(text_value, font=font_name, halign="left", valign="baseline"); }\nmodule body() { difference() { linear_extrude(height=depth) glyph_2d(); translate([0,0,back]) linear_extrude(height=depth-back) offset(delta=-wall) glyph_2d(); } }\nmodule face() { linear_extrude(height=diffuser) glyph_2d(); }\nmodule rear() { linear_extrude(height=back) offset(delta=wall) glyph_2d(); }\nif (part == "body") body();\nif (part == "face") face();\nif (part == "back") rear();\n// Layout calculado: ${layout.columns} coluna(s) × ${layout.rows} fileira(s).\n// Divisões: ${layout.letters.filter((letter) => letter.split).map((letter) => `${letter.char} (${letter.firstColumn}-${letter.lastColumn})`).join(', ') || 'nenhuma'}\n`;
+}
+
+function makeSvg(project, layout) {
+  const width = project.dimensoes_mm.largura;
+  const height = project.dimensoes_mm.altura;
+  const lines = Array.from({ length: layout.columns - 1 }, (_, index) => { const x = (index + 1) * 240; return `<line x1="${x}" y1="0" x2="${x}" y2="${height}" stroke="#e58c48" stroke-width="1" stroke-dasharray="6 4"/><text x="${x + 4}" y="16" font-size="10" fill="#9b541a">MESA ${index + 2}</text>`; }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#f7fbf9" stroke="#0e7567" stroke-width="2"/><text x="${width / 2}" y="${height / 2}" text-anchor="middle" dominant-baseline="middle" font-family="Arial" font-weight="700" font-size="${Math.max(28, height * .48)}" fill="#0e7567">${escapeXml(project.texto)}</text>${lines}<text x="8" y="${height - 8}" font-size="10" fill="#5d746c">Gabarito ${width} × ${height} mm · ${layout.plates.length} mesas</text></svg>`;
+}
+
+function escapeXml(value) { return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+function setDownload(id, content, filename, type) {
+  const link = $(id);
+  if (link.dataset.url) URL.revokeObjectURL(link.dataset.url);
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  link.href = url;
+  link.dataset.url = url;
+  link.download = filename;
+}
+
 function updateProject(event) {
   if (event) event.preventDefault();
   const text = ($('signText').value.trim() || 'GLOW').toUpperCase();
@@ -59,6 +151,10 @@ function updateProject(event) {
   $('platesMetric').textContent = plates;
   $('partsMetric').textContent = parts;
   $('timeMetric').textContent = `${hours}h ${String(minutes).padStart(2,'0')}m`;
+  const layout = getLayout(text, width, height);
+  renderPlateMap(layout, height);
+  $('modulesMetric').textContent = layout.plates.length;
+  $('platesMetric').textContent = layout.plates.length;
   $('previewStage').dataset.style = style;
 
   const validation = $('validationBox');
@@ -156,18 +252,18 @@ $('generateBtn').addEventListener('click', () => {
     filamento_corpo: $('bodyFilament').value,
     filamento_face: $('faceFilament').value,
     led: $('ledType').value,
-    saidas_planejadas: ['projeto.3mf', 'pecas-stl.zip', 'gabarito.svg', 'manual.pdf'],
-    status: 'briefing gerado pelo protótipo; motor STL/3MF em implementação'
+    mesas: layout.plates.map((plate) => ({ mesa: plate.number, fileira: plate.row, coluna: plate.column, letras: plate.letters.map((letter) => ({ letra: letter.label, parte: letter.split ? `${letter.part}/${letter.total}` : 'completa' })) })),
+    divisoes_por_letra: layout.letters.filter((letter) => letter.split).map((letter) => ({ letra: letter.char, mesas: `${letter.firstColumn}-${letter.lastColumn}` })),
+    saidas_planejadas: ['projeto.scad', 'gabarito.svg', 'projeto.json', 'projeto.3mf (próxima integração)', 'pecas-stl.zip (próxima integração)'],
+    status: 'pacote paramétrico gerado; STL/3MF dependem do motor de geometria final'
   };
   const json = JSON.stringify(project, null, 2);
-  const blob = new Blob([json], { type: 'application/json' });
-  const downloadLink = $('downloadBriefing');
-  if (downloadLink.dataset.url) URL.revokeObjectURL(downloadLink.dataset.url);
-  const objectUrl = URL.createObjectURL(blob);
-  downloadLink.href = objectUrl;
-  downloadLink.dataset.url = objectUrl;
-  downloadLink.download = `${(project.texto || 'letreiro').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-projeto.json`;
-  $('generatedSummary').textContent = `${project.texto} foi configurado com ${project.dimensoes_mm.largura} mm (${friendlyMeasure(project.dimensoes_mm.largura)}) de largura e ${project.dimensoes_mm.altura} mm (${friendlyMeasure(project.dimensoes_mm.altura)}) de altura. Toque em “Baixar briefing” para salvar o arquivo.`;
+  const slug = (project.texto || 'letreiro').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  setDownload('downloadBriefing', json, `${slug}-projeto.json`, 'application/json');
+  setDownload('downloadScad', makeScad(project, layout), `${slug}-modelo.scad`, 'text/plain');
+  setDownload('downloadSvg', makeSvg(project, layout), `${slug}-gabarito.svg`, 'image/svg+xml');
+  const splitText = project.divisoes_por_letra.length ? ` Divisão detectada nas letras: ${project.divisoes_por_letra.map((item) => `${item.letra} (${item.mesas})`).join(', ')}.` : ' Nenhuma letra cruza uma divisão.';
+  $('generatedSummary').textContent = `${project.texto} foi dividido em ${layout.plates.length} mesa(s), com ${project.dimensoes_mm.largura} mm (${friendlyMeasure(project.dimensoes_mm.largura)}) de largura e ${project.dimensoes_mm.altura} mm (${friendlyMeasure(project.dimensoes_mm.altura)}) de altura.${splitText} Baixe o SCAD, o mapa SVG e o JSON abaixo.`;
   $('generateResult').hidden = false;
   $('generateResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });

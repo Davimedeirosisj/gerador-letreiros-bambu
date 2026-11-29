@@ -11,6 +11,8 @@ Site-protótipo e plano de implementação para um sistema que transforma texto 
 - tradutor de milímetros para centímetros/meters em linguagem simples;
 - redimensionamento direto na prévia por toque ou mouse, usando o puxador no canto;
 - botão Gerar projeto com download do briefing em JSON;
+- mapa visual de mesas, colunas e letras que atravessam emendas;
+- geração de gabarito SVG e fonte paramétrica SCAD junto com o JSON;
 - visualização paramétrica no navegador;
 - plano de arquitetura, produção, entregáveis e roadmap;
 - workflow de GitHub Pages.
