@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Plano e protótipo do Gerador de Letreiros Bambu: texto ou logo até arquivo pronto para a Bambu Lab A1 Combo." />
+  <title>Gerador de Letreiros Bambu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="Início">
+      <span class="brand-mark">3D</span>
+      <span>Letreiros <em>Bambu</em></span>
+    </a>
+    <nav>
+      <a href="#configurador">Configurador</a>
+      <a href="#arquitetura">Arquitetura</a>
+      <a href="#producao">Produção</a>
+      <a href="#roadmap">Roadmap</a>
+    </nav>
+    <a class="top-cta" href="#configurador">Testar projeto <span>↗</span></a>
+  </header>
+
+  <main id="top">
+    <section class="hero shell">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pulse"></span> Sistema paramétrico para Bambu Lab A1 Combo</p>
+        <h1>Do nome da marca ao <span>letreiro pronto</span> para imprimir.</h1>
+        <p class="hero-lead">Um único fluxo para transformar texto ou logo em letras-caixa, painéis luminosos e módulos de fachada: modelagem, divisão, encaixes, filamentos, mesas e fatiamento.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="#configurador">Abrir configurador <span>→</span></a>
+          <a class="button ghost" href="#arquitetura">Ver plano técnico</a>
+        </div>
+        <div class="hero-note"><span>◎</span> Protótipo local, sem upload obrigatório de logos ou arquivos.</div>
+      </div>
+      <div class="hero-art" aria-label="Visualização de um painel luminoso modular">
+        <div class="art-glow"></div>
+        <div class="art-panel">
+          <div class="art-grid"></div>
+          <div class="art-word">GLOW</div>
+          <div class="art-sub">DESIGN / PRINT / LIGHT</div>
+          <div class="art-screw screw-a"></div><div class="art-screw screw-b"></div>
+          <div class="art-screw screw-c"></div><div class="art-screw screw-d"></div>
+        </div>
+        <div class="art-caption"><span>PREVIEW / 01</span><span>A1 BUILD AREA</span></div>
+      </div>
+    </section>
+
+    <section class="stat-strip shell">
+      <div><strong>256 × 256 × 256</strong><span>mm de volume A1</span></div>
+      <div><strong>4 slots</strong><span>AMS Lite para cores</span></div>
+      <div><strong>3MF + STL</strong><span>entrega de fabricação</span></div>
+      <div><strong>1 fluxo</strong><span>do briefing à mesa</span></div>
+    </section>
+
+    <section class="section shell" id="configurador">
+      <div class="section-heading">
+        <div><p class="eyebrow">01 / protótipo funcional</p><h2>Configure o seu próximo letreiro.</h2></div>
+        <p>Altere os parâmetros e veja como o sistema calcula módulos, filamentos e alertas para a A1 Combo.</p>
+      </div>
+      <div class="builder-grid">
+        <form class="control-panel" id="builderForm">
+          <div class="panel-heading"><span class="step-number">01</span><div><h3>Briefing do projeto</h3><p>Defina o resultado final.</p></div></div>
+          <label>Nome ou texto
+            <input id="signText" type="text" value="GLOW" maxlength="24" />
+          </label>
+          <label>Tipo de produto
+            <select id="signStyle">
+              <option value="front">Letra-caixa frontal</option>
+              <option value="halo">Iluminação halo traseira</option>
+              <option value="panel">Painel luminoso</option>
+              <option value="neon">Canal para neon LED</option>
+              <option value="flat">Letra elevada sem LED</option>
+            </select>
+          </label>
+          <div class="field-row">
+            <label>Largura final (mm)<input id="signWidth" type="number" min="40" max="10000" value="900" /></label>
+            <label>Altura final (mm)<input id="signHeight" type="number" min="40" max="10000" value="260" /></label>
+          </div>
+          <div class="field-row">
+            <label>Profundidade (mm)<input id="signDepth" type="number" min="4" max="180" value="48" /></label>
+            <label>Folga de encaixe<input id="clearance" type="number" min="0.1" max="0.8" step="0.05" value="0.20" /></label>
+          </div>
+          <label>Fonte tipográfica
+            <select id="fontChoice"><option>Manrope ExtraBold</option><option>Montserrat Bold</option><option>Barlow Semi Condensed</option><option>Fonte do logo SVG</option></select>
+          </label>
+          <div class="panel-heading sub"><span class="step-number">02</span><div><h3>Produção</h3><p>A1 Combo + AMS Lite</p></div></div>
+          <div class="field-row">
+            <label>Diâmetro do bico<select id="nozzle"><option value="0.4">0,4 mm</option><option value="0.6">0,6 mm</option><option value="0.2">0,2 mm</option><option value="0.8">0,8 mm</option></select></label>
+            <label>Qualidade<select id="quality"><option>Equilibrada</option><option>Rápida</option><option>Detalhada</option></select></label>
+          </div>
+          <label>Uso<select id="usage"><option value="indoor">Interno</option><option value="outdoor">Externo / fachada</option></select></label>
+          <div class="field-row">
+            <label>Cor do corpo<select id="bodyFilament"><option value="PLA Matte · Preto">PLA Matte · Preto</option><option value="PLA Basic · Branco">PLA Basic · Branco</option><option value="PETG · Preto">PETG · Preto</option><option value="ASA · Preto">ASA · Preto</option></select></label>
+            <label>Face / difusor<select id="faceFilament"><option value="PLA Translucent · Branco">PLA Translucent · Branco</option><option value="PETG Translucent · Branco">PETG Translucent · Branco</option><option value="PLA Basic · Branco">PLA Basic · Branco</option><option value="Sem face">Sem face</option></select></label>
+          </div>
+          <label>LED<select id="ledType"><option value="12 V · branco 4000 K">12 V · branco 4000 K</option><option value="12 V · branco 6500 K">12 V · branco 6500 K</option><option value="24 V · módulos fachada">24 V · módulos fachada</option><option value="WS2812B · RGB endereçável">WS2812B · RGB endereçável</option><option value="Sem iluminação">Sem iluminação</option></select></label>
+          <div class="form-actions"><button class="button primary" type="submit">Atualizar projeto <span>↗</span></button><button class="reset" id="resetBtn" type="button">Restaurar padrão</button></div>
+        </form>
+
+        <div class="preview-panel">
+          <div class="preview-top"><span class="status-dot"></span><span>PRÉVIA PARAMÉTRICA</span><span class="preview-bed">A1 / 250 × 250 mm úteis</span></div>
+          <div class="preview-stage" id="previewStage"><div class="preview-letter" id="previewLetter">GLOW</div><div class="preview-leds"></div><div class="measure measure-w"><span id="measureW">900</span> mm</div><div class="measure measure-h"><span id="measureH">260</span> mm</div></div>
+          <div class="metrics-grid">
+            <div><span>Módulos</span><strong id="modulesMetric">8</strong></div>
+            <div><span>Mesas estimadas</span><strong id="platesMetric">2</strong></div>
+            <div><span>Peças totais</span><strong id="partsMetric">24</strong></div>
+            <div><span>Tempo estimado</span><strong id="timeMetric">18h 40m</strong></div>
+          </div>
+          <div class="validation" id="validationBox"><div class="validation-title"><span>✓</span><strong>Projeto compatível com o fluxo A1</strong></div><p id="validationText">As peças serão divididas em módulos com encaixes e organizadas em mesas de impressão.</p></div>
+          <div class="export-row"><span>Saída prevista</span><span class="file-chip">✦ projeto.3mf</span><span class="file-chip">▧ gabarito.svg</span><span class="file-chip">▤ manual.pdf</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section dark-section" id="arquitetura">
+      <div class="shell">
+        <div class="section-heading light"><div><p class="eyebrow">02 / plano de implementação</p><h2>Um compilador de produtos físicos.</h2></div><p>A aplicação transforma parâmetros em geometria fabricável, não apenas em um desenho 3D.</p></div>
+        <div class="pipeline">
+          <article><span class="pipeline-icon">⌘</span><span class="pipeline-index">01</span><h3>Entrada</h3><p>Texto, fonte, SVG, logo, tamanho final e tipo de iluminação.</p><ul><li>Editor de texto</li><li>Upload de SVG</li><li>Biblioteca de estilos</li></ul></article>
+          <article><span class="pipeline-icon">◈</span><span class="pipeline-index">02</span><h3>Geometria</h3><p>Corpo, face, traseira, cavidade LED, encaixes e acessos de manutenção.</p><ul><li>Offset e contornos</li><li>Peças watertight</li><li>Validação de espessura</li></ul></article>
+          <article><span class="pipeline-icon">⊞</span><span class="pipeline-index">03</span><h3>Fabricação</h3><p>Divisão para a mesa A1, montagem, filamentos e organização por mesas.</p><ul><li>Split automático</li><li>Pinos e emendas</li><li>AMS Lite por slot</li></ul></article>
+          <article><span class="pipeline-icon">↗</span><span class="pipeline-index">04</span><h3>Entrega</h3><p>Projeto Bambu, fatiamento, estimativas e arquivos de montagem.</p><ul><li>3MF multi-mesa</li><li>STL por peça</li><li>PDF/SVG 1:1</li></ul></article>
+        </div>
+        <div class="tech-stack"><span>React / TypeScript</span><span>OpenSCAD ou Manifold3D</span><span>Three.js</span><span>Bambu Studio CLI</span><span>3MF</span></div>
+      </div>
+    </section>
+
+    <section class="section shell" id="producao">
+      <div class="section-heading"><div><p class="eyebrow">03 / saída de produção</p><h2>O que o usuário recebe.</h2></div><p>O projeto deixa de ser uma promessa visual e vira um pacote organizado para fabricar, montar e repetir.</p></div>
+      <div class="deliverables">
+        <div class="deliverable-main"><div class="folder-icon">⌁</div><div><h3>Pacote de fabricação</h3><p>Um arquivo mestre com todas as mesas, materiais, cores e posições, além dos arquivos individuais para contingência.</p></div><span class="delivery-badge">PRONTO PARA AVALIAR</span></div>
+        <div class="file-list"><div><span class="file-type blue">3MF</span><div><strong>letreiro_final.3mf</strong><small>Projeto Bambu com placas e filamentos</small></div><span>01</span></div><div><span class="file-type orange">STL</span><div><strong>pecas_separadas.zip</strong><small>Corpo, difusor, traseira e emendas</small></div><span>12</span></div><div><span class="file-type green">SVG</span><div><strong>gabarito_1a1.svg</strong><small>Posicionamento e furação da fachada</small></div><span>01</span></div><div><span class="file-type violet">PDF</span><div><strong>manual_montagem.pdf</strong><small>Ordem das peças, fios e manutenção</small></div><span>01</span></div></div>
+      </div>
+      <div class="warning-grid"><div class="warning-card"><span>!</span><div><strong>Validação de material</strong><p>ASA em A1 aberta gera alerta de incompatibilidade para uso externo. TPU e PVA não devem ir automaticamente ao AMS Lite.</p></div></div><div class="warning-card"><span>⌁</span><div><strong>Confirmação antes de imprimir</strong><p>O site prepara e fatia o projeto; o envio final à impressora exige confirmação para evitar desperdício.</p></div></div></div>
+    </section>
+
+    <section class="section shell" id="roadmap">
+      <div class="section-heading"><div><p class="eyebrow">04 / caminho de construção</p><h2>Da prova de conceito ao produto.</h2></div><p>O MVP publicado serve como norte visual e funcional para a implementação completa.</p></div>
+      <div class="roadmap"><div class="roadmap-line"></div><article class="done"><span>01</span><div><small>CONCLUÍDO NESTE PROTÓTIPO</small><h3>Configurador e plano visual</h3><p>Parâmetros de produto, dimensões, preview, filamentos, estimativas e alertas.</p></div></article><article><span>02</span><div><small>PRÓXIMO DESENVOLVIMENTO</small><h3>Motor de geometria real</h3><p>Texto e SVG viram STL watertight com corpos ocos, difusores, encaixes e cortes.</p></div></article><article><span>03</span><div><small>INTEGRAÇÃO DE FABRICAÇÃO</small><h3>3MF e Bambu Studio CLI</h3><p>Multi-mesa, perfis A1, atribuição de filamentos, fatiamento e estimativas reais.</p></div></article><article><span>04</span><div><small>OPERAÇÃO</small><h3>Biblioteca e envio assistido</h3><p>Histórico, duplicação de projetos, custos, gabaritos e confirmação de impressão.</p></div></article></div>
+    </section>
+
+    <section class="closing shell"><div><p class="eyebrow">GERADOR DE LETREIROS BAMBU</p><h2>Uma ideia. Um projeto. Todas as peças.</h2></div><a class="button primary" href="#configurador">Experimentar o configurador <span>→</span></a></section>
+  </main>
+  <footer class="footer shell"><span>Gerador de Letreiros Bambu · plano de implementação</span><span>GitHub Pages / MVP</span></footer>
+  <script src="app.js"></script>
+</body>
+</html>
