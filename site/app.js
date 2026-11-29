@@ -78,7 +78,8 @@ function readOptions() {
     width: lastAxis === 'height' && $('keepProportion').checked ? 0 : number('signWidth'),
     height: lastAxis === 'width' && $('keepProportion').checked ? 0 : number('signHeight'),
     depth: number('signDepth'), fit: $('fitMode').value === 'custom' ? number('clearance') : null,
-    join: $('joinMode').value, wire: number('wireSize'), channel: style === 'neon' ? number('channelSize') : 5,
+    join: $('joinMode').value, wire: number('wireSize'), ledWidth: style === 'flat' || $('ledType').value === 'Sem iluminação' ? 0 : number('ledWidth'),
+    channel: style === 'neon' ? number('channelSize') : 5,
     nozzle: Number($('nozzle').value), quality: $('quality').value, led: style === 'flat' ? 'Sem iluminação' : $('ledType').value,
     usage: $('usage').value, locked: $('keepProportion').checked,
     body: $('bodyFilament').value, face: $('faceFilament').value
@@ -111,6 +112,7 @@ function settingsVisibility() {
   $('signText').disabled = Boolean(logo);
   $('removeLogo').hidden = !(logo || logoError || logoLoading);
   $('wireField').hidden = style === 'flat' || $('ledType').value === 'Sem iluminação';
+  $('ledWidthField').hidden = style === 'flat' || $('ledType').value === 'Sem iluminação';
 }
 
 function drawPreview(options, segments, input) {
@@ -289,7 +291,7 @@ async function calculate(exportFiles = false) {
     connectWorker();
     activeRequest = { id: ++requestCounter, sequence: revision, exportFiles };
     worker.postMessage({ input: source, options: o, exportFiles, request: activeRequest.id,
-      minimumKey: JSON.stringify([sourceKey, o.style, o.nozzle, o.usage, o.fit, o.face, o.body, o.channel]) });
+      minimumKey: JSON.stringify([sourceKey, o.style, o.nozzle, o.usage, o.fit, o.face, o.body, o.led, o.ledWidth, o.wire, o.channel]) });
     status(exportFiles ? 'Validando contornos e criando as peças…' : 'Calculando as mesas…');
   } catch (error) {
     if (revision !== sequence) return;

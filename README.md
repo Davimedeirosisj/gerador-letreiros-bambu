@@ -14,6 +14,8 @@ O ZIP traz STL por peça, 3MF geométrico por mesa e filamento, gabarito SVG 1:1
 
 Para SVG, converta traços e textos em caminhos preenchidos no editor de vetores. Para PNG, use fundo transparente ou desenho escuro sobre fundo branco. O traçado do PNG é uma aproximação. O software não dimensiona as fixações estruturais de fachadas nem certifica a vedação do letreiro.
 
+Na iluminação, informe a largura real da fita LED. O configurador oferece 5, 8, 10 e 12 mm como referências comuns e aceita outra medida. Se uma letra for estreita demais, o mapa e o briefing mostram o aviso em vermelho; use a peça menor como teste de encaixe e não como medida final sem conferir a fita física.
+
 ## Fatiamento local opcional no Windows
 
 É possível fatiar todas as mesas PLA ou PETG com o Bambu Studio via linha de comando para placa **PEI texturizada**. Use o executável da instalação ou o da distribuição ZIP oficial, junto da sua pasta `resources`. O script aplica os perfis herdados de máquina, bico, qualidade e filamento, conserva o arranjo da mesa e confere o perfil resultante. O relatório JSON traz os valores estimados pelo fatiador. Revise o perfil genérico conforme a marca do material e confirme a placa física antes de imprimir. Para outra placa, ABS, ASA ou TPU, escolha os perfis no aplicativo.

@@ -75,6 +75,11 @@ test('traço pequeno com cavidade retorna erro claro', () => {
   assert.throws(() => makePlan(api, glow, { ...options, width: b.w/b.h * 9, height: 9 }), /traço|fino/);
 });
 
+test('fita LED estreita gera aviso de encaixe para letras pequenas', () => {
+  const plan = makePlan(api, glow, { ...options, ledWidth: 12 }, false);
+  assert.ok(plan.warnings.some(warning => /fita LED de 12 mm não cabe/.test(warning)));
+});
+
 test('SVG com furo e demais modelos fabricam as peças esperadas', () => {
   const input = [{ rings: ringsFromPath('M0 0H100V70H0Z M25 20H75V50H25Z'), fillRule: 'EvenOdd' }];
   const build = (style) => makePlan(api, input, { ...options, width: 190, height: 130, logo: true, style });

@@ -82,6 +82,7 @@ function manifestFor(plan) {
     dimensoes_mm: { largura: o.width, altura: o.height, profundidade: o.depth },
     proporcao_travada: o.locked, fonte: o.font,
     impressora: 'Bambu Lab A1 Combo', area_planejada_mm: BED, bico_mm: o.nozzle, qualidade: o.quality, led: o.led,
+    largura_fita_led_mm: o.ledWidth,
     uso: o.usage, filamento_corpo: o.body, filamento_face: o.face, regras_mm: rules, avisos: warnings,
     status: 'Malhas exportadas. Confira perfis e fatie no Bambu Studio.',
     furos_fio_mm: holes,
@@ -147,7 +148,10 @@ async function manual(plan) {
   line('Montagem', bold, 14);
   line('Use o SVG em tamanho real. Meça a linha de 50 mm antes de marcar o local. Os círculos no gabarito indicam a passagem de fios quando há espaço.');
   line('Alinhe as partes numeradas a seco. Cole as emendas retas com adesivo compatível e use as chapas de união nos pontos indicados no JSON quando fornecidas. Reserve espaço atrás para a espessura das chapas.');
-  if (o.style !== 'flat') line('Confira o espaço para o LED escolhido. Passe os fios, teste a iluminação e monte a tampa. Onde indicado, confira a folga em uma amostra antes de imprimir o conjunto.');
+  if (o.style !== 'flat') {
+    line(`Fita LED selecionada: ${o.ledWidth} mm de largura. Confira a medida da fita real, incluindo a proteção de silicone, antes de imprimir.`);
+    line('Confira o espaço para o LED escolhido. Passe os fios, teste a iluminação e monte a tampa. Onde indicado, confira a folga em uma amostra antes de imprimir o conjunto.');
+  }
   if (o.style === 'halo') line('Vire o corpo impresso para deixar a face opaca na frente. Use afastadores entre a tampa traseira e a parede para criar o halo.');
   if (o.style === 'panel') line('Use o SVG para alinhar os relevos sobre a face do painel. Monte os módulos antes de fixar o conjunto.');
   if (plan.warnings.length) {

@@ -75,7 +75,8 @@ export function minimumHeight(api, input, options) {
     if (options.style === 'panel') return Math.max(24, Math.ceil((rules.inner + 4) * 2));
     const b = sourceBounds(input);
     const sectionsAt100 = sections(scope, input, b.w / b.h * 100, 100, options.style, options.logo);
-    const span = options.style === 'neon' ? options.channel : 1.8;
+    const stripWidth = Number.isFinite(options.ledWidth) && options.ledWidth > 0 ? options.ledWidth : null;
+    const span = options.style === 'neon' ? Math.max(options.channel, stripWidth ?? 0) : stripWidth && options.led !== 'Sem iluminação' ? stripWidth + 1.6 : 1.8;
     const inset = rules.hollow ? rules.inner + span / 2 : options.nozzle * 1.25;
     const components = sectionsAt100.flatMap(({ section }) => section.decompose().map(scope.keep));
     let min = 0;
@@ -122,9 +123,14 @@ function product(scope, outline, o, r, warnings, label) {
     return { shapes, holes };
   }
   const cavity = scope.keep(outline.offset(-r.inner, 'Round', 2, 16));
-  const requiredCore = o.style === 'neon' ? o.channel / 2 : 0.85;
-  if (scope.keep(cavity.offset(-requiredCore, 'Round', 2, 12)).isEmpty()) {
+  const stripWidth = Number.isFinite(o.ledWidth) && o.ledWidth > 0 ? o.ledWidth : null;
+  const ledSpan = o.style === 'neon' ? Math.max(o.channel, stripWidth ?? 0) : stripWidth;
+  const requiredCore = o.led !== 'Sem iluminação' && ledSpan ? ledSpan / 2 + 0.8 : 0.85;
+  if (scope.keep(cavity.offset(-requiredCore, 'Round', 2, 12)).isEmpty() && o.led === 'Sem iluminação') {
     throw new Error(`O traço de “${label}” é estreito para a cavidade. Aumente a peça, escolha uma fonte mais grossa ou use Letra elevada.`);
+  }
+  if (stripWidth && scope.keep(cavity.offset(-requiredCore, 'Round', 2, 12)).isEmpty() && o.led !== 'Sem iluminação') {
+    warnings.add(`A fita LED de ${stripWidth} mm não cabe em “${label}”. Aumente esta letra ou use uma fita mais estreita; peças menores servem apenas como teste de encaixe.`);
   }
   const top = o.depth - (r.seated ? r.cover : 0);
   body = scope.keep(body.subtract(prism(scope, cavity, top - r.base + EPS, r.base)));
@@ -135,7 +141,7 @@ function product(scope, outline, o, r, warnings, label) {
     const reachable = scope.keep(cavity.offset(r.lip + 2 * EPS, 'Round', 2, 16));
     const recess = scope.keep(opening.intersect(reachable));
     face = scope.keep(recess.offset(-r.fit, 'Round', 2, 16));
-    if (face.isEmpty()) throw new Error(`Não há espaço para encaixar a tampa de “${label}”. Aumente o tamanho ou reduza a folga.`);
+    if (face.isEmpty()) throw new Error(`O traço de “${label}” é fino demais para encaixar a tampa. Aumente o tamanho ou reduza a folga.`);
     body = scope.keep(body.subtract(prism(scope, recess, r.cover + EPS, top)));
   }
   const wire = o.led !== 'Sem iluminação' ? circleInside(scope, cavity, o.wire / 2 + r.wall) : null;
