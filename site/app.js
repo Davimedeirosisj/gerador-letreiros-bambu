@@ -114,11 +114,26 @@ $('generateBtn').addEventListener('click', () => {
     saidas_planejadas: ['projeto.3mf', 'pecas-stl.zip', 'gabarito.svg', 'manual.pdf'],
     status: 'briefing gerado pelo protótipo; motor STL/3MF em implementação'
   };
-  const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = `${(project.texto || 'letreiro').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-projeto.json`;
-  link.click();
-  URL.revokeObjectURL(link.href);
+  const json = JSON.stringify(project, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const downloadLink = $('downloadBriefing');
+  if (downloadLink.dataset.url) URL.revokeObjectURL(downloadLink.dataset.url);
+  const objectUrl = URL.createObjectURL(blob);
+  downloadLink.href = objectUrl;
+  downloadLink.dataset.url = objectUrl;
+  downloadLink.download = `${(project.texto || 'letreiro').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-projeto.json`;
+  $('generatedSummary').textContent = `${project.texto} foi configurado com ${project.dimensoes_mm.largura} mm (${friendlyMeasure(project.dimensoes_mm.largura)}) de largura e ${project.dimensoes_mm.altura} mm (${friendlyMeasure(project.dimensoes_mm.altura)}) de altura. Toque em “Baixar briefing” para salvar o arquivo.`;
   $('generateResult').hidden = false;
+  $('generateResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+
+$('copySummary').addEventListener('click', async () => {
+  const text = $('generatedSummary').textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copySummary').textContent = 'Resumo copiado ✓';
+    setTimeout(() => { $('copySummary').textContent = 'Copiar resumo'; }, 1800);
+  } catch {
+    $('copySummary').textContent = 'Selecione o resumo acima';
+  }
 });
