@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261129-download" />
 </head>
 <body>
   <header class="topbar">
@@ -102,6 +102,7 @@
           </div>
           <label>LED<select id="ledType"><option value="12 V · branco 4000 K">12 V · branco 4000 K</option><option value="12 V · branco 6500 K">12 V · branco 6500 K</option><option value="24 V · módulos fachada">24 V · módulos fachada</option><option value="WS2812B · RGB endereçável">WS2812B · RGB endereçável</option><option value="Sem iluminação">Sem iluminação</option></select></label>
           <div class="form-actions"><button class="button primary" type="submit">Atualizar prévia <span>↗</span></button><button class="button generate" id="generateBtn" type="button">Gerar projeto <span>↓</span></button></div><button class="reset" id="resetBtn" type="button">Restaurar padrão</button>
+          <p class="generate-error" id="generateError" role="alert" hidden>Não foi possível gerar os arquivos. Tente novamente.</p>
         </form>
 
         <div class="preview-panel">
@@ -116,7 +117,19 @@
           <div class="division-panel"><div class="division-heading"><div><strong>Mapa de mesas</strong><small>Como o letreiro será dividido na A1</small></div><span id="divisionSummary">calculando…</span></div><div class="plate-map" id="plateMap"></div></div>
           <div class="validation" id="validationBox"><div class="validation-title"><span>✓</span><strong>Projeto compatível com o fluxo A1</strong></div><p id="validationText">As peças serão divididas em módulos com encaixes e organizadas em mesas de impressão.</p></div>
           <div class="export-row"><span>Saída prevista</span><span class="file-chip">✦ projeto.3mf</span><span class="file-chip">▧ gabarito.svg</span><span class="file-chip">▤ manual.pdf</span></div>
-          <div class="generate-result" id="generateResult" aria-live="polite" hidden><strong>Pacote inicial gerado.</strong><span id="generatedSummary">Seu projeto apareceu aqui.</span><div class="result-actions"><a class="button small-download" id="downloadBriefing" href="#" target="_blank" rel="noopener" download>Salvar JSON</a><a class="button small-download" id="downloadScad" href="#" target="_blank" rel="noopener" download>Salvar SCAD</a><a class="button small-download" id="downloadSvg" href="#" target="_blank" rel="noopener" download>Salvar mapa SVG</a><button class="button copy-summary" id="copySummary" type="button">Copiar resumo</button></div><small class="download-tip">No celular, toque em Salvar e escolha “Salvar em Arquivos” ou Compartilhar.</small></div>
+          <div class="generate-result" id="generateResult" tabindex="-1" aria-labelledby="generatedTitle" role="region" hidden>
+            <strong id="generatedTitle">Arquivos gerados</strong>
+            <span id="generatedSummary"></span>
+            <div class="result-actions">
+              <a class="button small-download" id="downloadBriefing" download>Baixar JSON</a>
+              <a class="button small-download" id="downloadScad" download>Baixar modelo SCAD</a>
+              <a class="button small-download" id="downloadSvg" download>Baixar mapa SVG</a>
+              <button class="button copy-summary" id="shareFiles" type="button" hidden>Compartilhar arquivos</button>
+              <button class="button copy-summary" id="copySummary" type="button">Copiar resumo</button>
+            </div>
+            <small class="download-tip">Se o navegador abrir uma prévia, use o menu do navegador para salvar o arquivo.</small>
+            <span id="shareStatus" role="status"></span>
+          </div>
         </div>
       </div>
     </section>
@@ -151,6 +164,6 @@
     <section class="closing shell"><div><p class="eyebrow">GERADOR DE LETREIROS BAMBU</p><h2>Uma ideia. Um projeto. Todas as peças.</h2></div><a class="button primary" href="#configurador">Experimentar o configurador <span>→</span></a></section>
   </main>
   <footer class="footer shell"><span>Gerador de Letreiros Bambu · plano de implementação</span><span>GitHub Pages / MVP</span></footer>
-  <script src="app.js"></script>
+  <script src="app.js?v=20261129-download"></script>
 </body>
 </html>

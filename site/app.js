@@ -23,21 +23,19 @@ function getLayout(text, width, height) {
     if ('OCDSBU'.includes(char)) return 0.93;
     return 0.78;
   });
-  const totalFactor = factors.reduce((sum, value) => sum + value, 0) + Math.max(0, safeText.length - 1) * 0.12;
+  const totalFactor = factors.reduce((sum, value) => sum + value, 0) + Math.max(0, factors.length - 1) * 0.12;
   let cursor = 0;
   const letters = Array.from(safeText).map((char, index) => {
-    const letterWidth = width * ((factors[index] + (index < safeText.length - 1 ? 0.12 : 0)) / totalFactor);
+    const letterWidth = width * ((factors[index] + (index < factors.length - 1 ? 0.12 : 0)) / totalFactor);
     const start = cursor;
     const end = cursor + letterWidth;
     cursor = end;
     const firstColumn = Math.floor(start / 240) + 1;
     const lastColumn = Math.floor(Math.max(start, end - 0.01) / 240) + 1;
-    const firstRow = 1;
-    const lastRow = rows;
     const pieces = [];
-    for (let row = firstRow; row <= lastRow; row += 1) {
+    for (let row = 1; row <= rows; row += 1) {
       for (let column = firstColumn; column <= Math.min(columns, lastColumn); column += 1) {
-        pieces.push({ row, column, part: pieces.length + 1 });
+        pieces.push({ mesa: (row - 1) * columns + column, part: pieces.length + 1 });
       }
     }
     return { char: char === ' ' ? 'ESPAÇO' : char, start, end, firstColumn, lastColumn, pieces, split: pieces.length > 1 };
@@ -45,37 +43,30 @@ function getLayout(text, width, height) {
   const plates = [];
   for (let row = 1; row <= rows; row += 1) {
     for (let column = 1; column <= columns; column += 1) {
-      const letters = [];
-      for (const letter of lettersForLayout(letters, safeText, factors, width, columns, row, column)) letters.push(letter);
-      plates.push({ number: (row - 1) * columns + column, row, column, letters });
+      plates.push({
+        number: (row - 1) * columns + column, row, column, letters: [],
+        width: Math.min(240, width - (column - 1) * 240),
+        height: Math.min(240, height - (row - 1) * 240)
+      });
+    }
+  }
+  for (const letter of letters) {
+    for (const piece of letter.pieces) {
+      plates[piece.mesa - 1].letters.push({
+        label: letter.char === 'ESPAÇO' ? '␠' : letter.char,
+        split: letter.split, part: piece.part, total: letter.pieces.length
+      });
     }
   }
   return { columns, rows, plates, letters };
 }
 
-function lettersForLayout(existing, text, factors, width, columns, row, column) {
-  const totalFactor = factors.reduce((sum, value) => sum + value, 0) + Math.max(0, text.length - 1) * 0.12;
-  let cursor = 0;
-  return Array.from(text).map((char, index) => {
-    const letterWidth = width * ((factors[index] + (index < text.length - 1 ? 0.12 : 0)) / totalFactor);
-    const start = cursor;
-    const end = cursor + letterWidth;
-    cursor = end;
-    const firstColumn = Math.floor(start / 240) + 1;
-    const lastColumn = Math.floor(Math.max(start, end - 0.01) / 240) + 1;
-    if (column < firstColumn || column > lastColumn) return null;
-    const span = lastColumn > firstColumn;
-    const part = column - firstColumn + 1;
-    return { label: char === ' ' ? '␠' : char, split: span, part, total: lastColumn - firstColumn + 1 };
-  }).filter(Boolean);
-}
-
-function renderPlateMap(layout, height) {
+function renderPlateMap(layout) {
   $('divisionSummary').textContent = `${layout.plates.length} mesa${layout.plates.length === 1 ? '' : 's'} · ${layout.columns}×${layout.rows}`;
   $('plateMap').innerHTML = layout.plates.map((plate) => {
-    const letters = plate.letters.length ? plate.letters.map((letter) => `<span class="plate-letter${letter.split ? ' split' : ''}" title="${letter.split ? `parte ${letter.part}/${letter.total}` : 'letra completa'}">${letter.label}${letter.split ? `<sup>${letter.part}</sup>` : ''}</span>`).join('') : '<small>Sem letra neste módulo</small>';
+    const letters = plate.letters.length ? plate.letters.map((letter) => `<span class="plate-letter${letter.split ? ' split' : ''}" title="${letter.split ? `parte ${letter.part}/${letter.total}` : 'letra completa'}">${escapeXml(letter.label)}${letter.split ? `<sup>${letter.part}/${letter.total}</sup>` : ''}</span>`).join('') : '<small>Sem letra neste módulo</small>';
     const note = plate.letters.some((letter) => letter.split) ? 'Tem emenda de letra neste módulo' : 'Módulo completo';
-    return `<article class="plate-card"><header><strong>Mesa ${plate.number}</strong><span>${Math.min(240, Math.round(240))}×${Math.min(240, Math.round(height))} mm</span></header><div class="plate-letters">${letters}</div><small>${note}</small></article>`;
+    return `<article class="plate-card"><header><strong>Mesa ${plate.number}</strong><span>${plate.width}×${plate.height} mm</span></header><div class="plate-letters">${letters}</div><small>${note}</small></article>`;
   }).join('');
 }
 
@@ -89,8 +80,20 @@ function makeScad(project, layout) {
 function makeSvg(project, layout) {
   const width = project.dimensoes_mm.largura;
   const height = project.dimensoes_mm.altura;
-  const lines = Array.from({ length: layout.columns - 1 }, (_, index) => { const x = (index + 1) * 240; return `<line x1="${x}" y1="0" x2="${x}" y2="${height}" stroke="#e58c48" stroke-width="1" stroke-dasharray="6 4"/><text x="${x + 4}" y="16" font-size="10" fill="#9b541a">MESA ${index + 2}</text>`; }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#f7fbf9" stroke="#0e7567" stroke-width="2"/><text x="${width / 2}" y="${height / 2}" text-anchor="middle" dominant-baseline="middle" font-family="Arial" font-weight="700" font-size="${Math.max(28, height * .48)}" fill="#0e7567">${escapeXml(project.texto)}</text>${lines}<text x="8" y="${height - 8}" font-size="10" fill="#5d746c">Gabarito ${width} × ${height} mm · ${layout.plates.length} mesas</text></svg>`;
+  const lines = [
+    ...Array.from({ length: layout.columns - 1 }, (_, index) => {
+      const x = (index + 1) * 240;
+      return `<line x1="${x}" y1="0" x2="${x}" y2="${height}"/>`;
+    }),
+    ...Array.from({ length: layout.rows - 1 }, (_, index) => {
+      const y = (index + 1) * 240;
+      return `<line x1="0" y1="${y}" x2="${width}" y2="${y}"/>`;
+    })
+  ].join('');
+  const labels = layout.plates.map(({ column, row, number }) =>
+    `<text x="${(column - 1) * 240 + 4}" y="${(row - 1) * 240 + 12}" font-size="10" fill="#9b541a">Mesa ${number}</text>`
+  ).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#f7fbf9" stroke="#0e7567" stroke-width="2"/><text x="${width / 2}" y="${height / 2}" text-anchor="middle" dominant-baseline="middle" font-family="Arial" font-weight="700" font-size="${Math.max(28, height * .48)}" fill="#0e7567">${escapeXml(project.texto)}</text><g stroke="#e58c48" stroke-width="1" stroke-dasharray="6 4">${lines}</g>${labels}<text x="8" y="${height - 8}" font-size="10" fill="#5d746c">Mapa estimado ${width} × ${height} mm · ${layout.plates.length} mesas</text></svg>`;
 }
 
 function escapeXml(value) { return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -98,48 +101,30 @@ function escapeXml(value) { return String(value).replace(/&/g, '&amp;').replace(
 function setDownload(id, content, filename, type) {
   const link = $(id);
   if (link.dataset.url) URL.revokeObjectURL(link.dataset.url);
-  const url = URL.createObjectURL(new Blob([content], { type }));
+  const file = new File([content], filename, { type });
+  const url = URL.createObjectURL(file);
   link.href = url;
   link.dataset.url = url;
-  link.dataset.mime = type;
-  link._fileContent = content;
-  link._fileName = filename;
   link.download = filename;
+  return file;
 }
 
-async function saveForDevice(link) {
-  const content = link._fileContent;
-  const filename = link._fileName || link.download || 'arquivo-letreiro.txt';
-  const type = link.dataset.mime || 'application/octet-stream';
-  if (!content) return;
-  const file = new File([content], filename, { type });
-  const canShareFile = navigator.share && navigator.canShare && navigator.canShare({ files: [file] });
-  if (canShareFile) {
-    try {
-      await navigator.share({ files: [file], title: filename, text: 'Arquivo gerado pelo Gerador de Letreiros Bambu' });
-      return;
-    } catch (error) {
-      if (error?.name === 'AbortError') return;
+let generatedFiles = [];
+$('shareFiles').addEventListener('click', async () => {
+  $('shareStatus').textContent = '';
+  try {
+    await navigator.share({ files: generatedFiles });
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      $('shareStatus').textContent = 'O compartilhamento falhou. Use os botões de download.';
     }
   }
-  const url = URL.createObjectURL(file);
-  const opened = window.open(url, '_blank', 'noopener');
-  if (!opened) window.location.href = url;
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
-
-['downloadBriefing', 'downloadScad', 'downloadSvg'].forEach((id) => {
-  $(id).addEventListener('click', (event) => {
-    const isMobile = window.matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
-    if (isMobile) {
-      event.preventDefault();
-      saveForDevice(event.currentTarget);
-    }
-  });
 });
 
 function updateProject(event) {
   if (event) event.preventDefault();
+  $('generateResult').hidden = true;
+  $('generateError').hidden = true;
   const text = ($('signText').value.trim() || 'GLOW').toUpperCase();
   if (event?.target?.id === 'signHeight') lastDimension = 'height';
   if (event?.target?.id === 'signWidth') lastDimension = 'width';
@@ -186,7 +171,7 @@ function updateProject(event) {
   $('partsMetric').textContent = parts;
   $('timeMetric').textContent = `${hours}h ${String(minutes).padStart(2,'0')}m`;
   const layout = getLayout(text, width, height);
-  renderPlateMap(layout, height);
+  renderPlateMap(layout);
   $('modulesMetric').textContent = layout.plates.length;
   $('platesMetric').textContent = layout.plates.length;
   $('previewStage').dataset.style = style;
@@ -216,6 +201,7 @@ function updateProject(event) {
   }
   $('validationBox').querySelector('strong').textContent = title;
   $('validationText').textContent = message;
+  return layout;
 }
 
 form.addEventListener('submit', updateProject);
@@ -269,11 +255,11 @@ resizeHandle.addEventListener('pointermove', (event) => {
 resizeHandle.addEventListener('pointerup', () => { resizeState = null; });
 resizeHandle.addEventListener('pointercancel', () => { resizeState = null; });
 
-$('generateBtn').addEventListener('click', () => {
-  updateProject();
+function generateProject() {
+  const layout = updateProject();
   const project = {
     produto: 'Gerador de Letreiros Bambu',
-    texto: $('signText').value.trim() || 'GLOW',
+    texto: $('previewLetter').textContent,
     estilo: $('signStyle').value,
     dimensoes_mm: { largura: Number($('signWidth').value), altura: Number($('signHeight').value), profundidade: Number($('signDepth').value) },
     proporcao_travada: $('keepProportion').checked,
@@ -287,19 +273,38 @@ $('generateBtn').addEventListener('click', () => {
     filamento_face: $('faceFilament').value,
     led: $('ledType').value,
     mesas: layout.plates.map((plate) => ({ mesa: plate.number, fileira: plate.row, coluna: plate.column, letras: plate.letters.map((letter) => ({ letra: letter.label, parte: letter.split ? `${letter.part}/${letter.total}` : 'completa' })) })),
-    divisoes_por_letra: layout.letters.filter((letter) => letter.split).map((letter) => ({ letra: letter.char, mesas: `${letter.firstColumn}-${letter.lastColumn}` })),
+    divisoes_por_letra: layout.letters.filter((letter) => letter.split).map((letter) => ({
+      letra: letter.char,
+      mesas: letter.pieces.map((piece) => piece.mesa).join(', ')
+    })),
     saidas_planejadas: ['projeto.scad', 'gabarito.svg', 'projeto.json', 'projeto.3mf (próxima integração)', 'pecas-stl.zip (próxima integração)'],
     status: 'pacote paramétrico gerado; STL/3MF dependem do motor de geometria final'
   };
   const json = JSON.stringify(project, null, 2);
-  const slug = (project.texto || 'letreiro').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  setDownload('downloadBriefing', json, `${slug}-projeto.json`, 'application/json');
-  setDownload('downloadScad', makeScad(project, layout), `${slug}-modelo.scad`, 'text/plain');
-  setDownload('downloadSvg', makeSvg(project, layout), `${slug}-gabarito.svg`, 'image/svg+xml');
+  const slug = project.texto.normalize('NFD').toLowerCase()
+    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'letreiro';
+  generatedFiles = [
+    setDownload('downloadBriefing', json, `${slug}-projeto.json`, 'application/json'),
+    setDownload('downloadScad', makeScad(project, layout), `${slug}-modelo.scad`, 'text/plain'),
+    setDownload('downloadSvg', makeSvg(project, layout), `${slug}-gabarito.svg`, 'image/svg+xml')
+  ];
+  $('shareFiles').hidden = !(navigator.share && navigator.canShare?.({ files: generatedFiles }));
+  $('shareStatus').textContent = '';
+  $('copySummary').textContent = 'Copiar resumo';
   const splitText = project.divisoes_por_letra.length ? ` Divisão detectada nas letras: ${project.divisoes_por_letra.map((item) => `${item.letra} (${item.mesas})`).join(', ')}.` : ' Nenhuma letra cruza uma divisão.';
   $('generatedSummary').textContent = `${project.texto} foi dividido em ${layout.plates.length} mesa(s), com ${project.dimensoes_mm.largura} mm (${friendlyMeasure(project.dimensoes_mm.largura)}) de largura e ${project.dimensoes_mm.altura} mm (${friendlyMeasure(project.dimensoes_mm.altura)}) de altura.${splitText} Baixe o SCAD, o mapa SVG e o JSON abaixo.`;
   $('generateResult').hidden = false;
-  $('generateResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  $('generateResult').focus({ preventScroll: true });
+  $('generateResult').scrollIntoView({ block: 'start' });
+}
+
+$('generateBtn').addEventListener('click', () => {
+  try {
+    generateProject();
+  } catch (error) {
+    console.error('Erro ao gerar o projeto', error);
+    $('generateError').hidden = false;
+  }
 });
 
 $('copySummary').addEventListener('click', async () => {
