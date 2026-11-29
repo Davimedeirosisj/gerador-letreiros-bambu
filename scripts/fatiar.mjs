@@ -48,6 +48,7 @@ async function run() {
   await mkdir(directory, { recursive: true });
   const model = 'Bambu Lab A1';
   const profiles = join(dirname(executable), 'resources', 'profiles', 'BBL');
+  const bedType = 'Textured PEI Plate';
   const nozzle = `${job.bico_mm} nozzle`;
   const suffix = job.bico_mm === 0.4 ? '' : ` ${nozzle}`;
   const machine = await preset(join(profiles,'machine'), `${model} ${nozzle}`);
@@ -72,19 +73,19 @@ async function run() {
       writeFile(f, JSON.stringify(filament)), writeFile(input, archive[plate.modelo])]);
     const targetName = `${name}-fatiada.3mf`;
     console.log(`Fatiando ${name} com ${filmName}…`);
-    const code = await slice(executable, ['--arrange', '0', '--load-settings', `${m};${p}`, '--load-filaments', f,
+    const code = await slice(executable, ['--arrange', '0', '--curr-bed-type', bedType, '--load-settings', `${m};${p}`, '--load-filaments', f,
       '--slice','0','--export-3mf',targetName,input], working);
     const report = await parse(join(working,'result.json')).catch(() => null);
     if (code !== 0 || report?.return_code !== 0) throw new Error(report?.error_string ?? `Bambu Studio retornou código ${code}.`);
     const sliced = await unpack(join(working,targetName));
     const config = JSON.parse(strFromU8(sliced['Metadata/project_settings.config']));
     if (!sliced['Metadata/plate_1.gcode']?.length || config.printer_model !== model ||
-        !config.printable_area.includes('256x256') || config.filament_type[0] !== plate.material ||
+        !config.printable_area.includes('256x256') || config.filament_type[0] !== plate.material || config.curr_bed_type !== bedType ||
         !(Number(config.filament_density[0]) > 0)) throw new Error('O fatiador exportou parâmetros diferentes dos esperados.');
     const output = join(directory,targetName);
     await writeFile(output, await readFile(join(working,targetName)), { flag: 'wx' });
     const info = report.sliced_plates?.[0];
-    reports.push({ mesa: plate.mesa, arquivo: targetName, filamento: filmName,
+    reports.push({ mesa: plate.mesa, arquivo: targetName, filamento: filmName, placa: bedType,
       segundos: info?.total_predication, gramas: info?.filaments?.[0]?.total_used_g, aviso: info?.warning_message || undefined });
     console.log(output);
   }

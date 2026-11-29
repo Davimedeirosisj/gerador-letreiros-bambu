@@ -16,7 +16,7 @@ Para SVG, converta traços e textos em caminhos preenchidos no editor de vetores
 
 ## Fatiamento local opcional no Windows
 
-É possível fatiar todas as mesas PLA ou PETG com o Bambu Studio via linha de comando. Use o executável da instalação ou o da distribuição ZIP oficial, junto da sua pasta `resources`. O script aplica os perfis herdados de máquina, bico, qualidade e filamento, conserva o arranjo da mesa e confere o perfil resultante. Abre um relatório JSON com os valores estimados pelo fatiador. Revise o perfil genérico conforme a marca do material e confirme a placa selecionada no aplicativo antes de imprimir. Para ABS, ASA e TPU, o fluxo solicita a escolha do perfil pelo Bambu Studio.
+É possível fatiar todas as mesas PLA ou PETG com o Bambu Studio via linha de comando para placa **PEI texturizada**. Use o executável da instalação ou o da distribuição ZIP oficial, junto da sua pasta `resources`. O script aplica os perfis herdados de máquina, bico, qualidade e filamento, conserva o arranjo da mesa e confere o perfil resultante. O relatório JSON traz os valores estimados pelo fatiador. Revise o perfil genérico conforme a marca do material e confirme a placa física antes de imprimir. Para outra placa, ABS, ASA ou TPU, escolha os perfis no aplicativo.
 
 ```powershell
 npm ci
