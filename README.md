@@ -8,6 +8,9 @@ Site-protótipo e plano de implementação para um sistema que transforma texto 
 - cálculo demonstrativo de módulos para a área útil da A1;
 - escolha de bico, qualidade, uso interno/externo, filamentos e LED;
 - alertas para ASA na A1 aberta e revisão de uso externo;
+- tradutor de milímetros para centímetros/meters em linguagem simples;
+- redimensionamento direto na prévia por toque ou mouse, usando o puxador no canto;
+- botão Gerar projeto com download do briefing em JSON;
 - visualização paramétrica no navegador;
 - plano de arquitetura, produção, entregáveis e roadmap;
 - workflow de GitHub Pages.

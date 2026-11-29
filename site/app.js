@@ -3,6 +3,11 @@ const $ = (id) => document.getElementById(id);
 const form = $('builderForm');
 const fields = ['signText','signStyle','signWidth','signHeight','signDepth','clearance','fontChoice','nozzle','quality','usage','bodyFilament','faceFilament','ledType'];
 
+function friendlyMeasure(mm) {
+  if (mm >= 1000) return `${(mm / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m`;
+  return `${(mm / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} cm`;
+}
+
 function updateProject(event) {
   if (event) event.preventDefault();
   const text = ($('signText').value.trim() || 'GLOW').toUpperCase();
@@ -24,6 +29,7 @@ function updateProject(event) {
   $('previewLetter').style.fontSize = `${Math.max(40, Math.min(92, 110 - text.length * 4))}px`;
   $('measureW').textContent = width;
   $('measureH').textContent = height;
+  $('friendlySize').textContent = `${width} mm = ${friendlyMeasure(width)} de largura · ${height} mm = ${friendlyMeasure(height)} de altura`;
   $('modulesMetric').textContent = modules;
   $('platesMetric').textContent = plates;
   $('partsMetric').textContent = parts;
@@ -74,3 +80,45 @@ $('resetBtn').addEventListener('click', () => {
 });
 
 updateProject();
+
+let resizeState = null;
+const resizeHandle = $('resizeHandle');
+resizeHandle.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  resizeHandle.setPointerCapture(event.pointerId);
+  resizeState = { startX: event.clientX, startWidth: Number($('signWidth').value) || 900 };
+});
+resizeHandle.addEventListener('pointermove', (event) => {
+  if (!resizeState) return;
+  const nextWidth = Math.round(Math.max(40, Math.min(10000, resizeState.startWidth + (event.clientX - resizeState.startX) * 4)));
+  $('signWidth').value = nextWidth;
+  updateProject();
+});
+resizeHandle.addEventListener('pointerup', () => { resizeState = null; });
+resizeHandle.addEventListener('pointercancel', () => { resizeState = null; });
+
+$('generateBtn').addEventListener('click', () => {
+  updateProject();
+  const project = {
+    produto: 'Gerador de Letreiros Bambu',
+    texto: $('signText').value.trim() || 'GLOW',
+    estilo: $('signStyle').value,
+    dimensoes_mm: { largura: Number($('signWidth').value), altura: Number($('signHeight').value), profundidade: Number($('signDepth').value) },
+    impressora: 'Bambu Lab A1 Combo',
+    bico_mm: Number($('nozzle').value),
+    qualidade: $('quality').value,
+    uso: $('usage').value,
+    filamento_corpo: $('bodyFilament').value,
+    filamento_face: $('faceFilament').value,
+    led: $('ledType').value,
+    saidas_planejadas: ['projeto.3mf', 'pecas-stl.zip', 'gabarito.svg', 'manual.pdf'],
+    status: 'briefing gerado pelo protótipo; motor STL/3MF em implementação'
+  };
+  const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `${(project.texto || 'letreiro').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-projeto.json`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+  $('generateResult').hidden = false;
+});

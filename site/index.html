@@ -81,6 +81,7 @@
             <label>Largura final (mm)<input id="signWidth" type="number" min="40" max="10000" value="900" /></label>
             <label>Altura final (mm)<input id="signHeight" type="number" min="40" max="10000" value="260" /></label>
           </div>
+          <div class="easy-language"><span>Tradutor de medida</span><strong id="friendlySize">900 mm = 90 cm de largura</strong><small>Você pode arrastar o canto da peça na prévia para aumentar ou diminuir com o dedo.</small></div>
           <div class="field-row">
             <label>Profundidade (mm)<input id="signDepth" type="number" min="4" max="180" value="48" /></label>
             <label>Folga de encaixe<input id="clearance" type="number" min="0.1" max="0.8" step="0.05" value="0.20" /></label>
@@ -99,12 +100,12 @@
             <label>Face / difusor<select id="faceFilament"><option value="PLA Translucent · Branco">PLA Translucent · Branco</option><option value="PETG Translucent · Branco">PETG Translucent · Branco</option><option value="PLA Basic · Branco">PLA Basic · Branco</option><option value="Sem face">Sem face</option></select></label>
           </div>
           <label>LED<select id="ledType"><option value="12 V · branco 4000 K">12 V · branco 4000 K</option><option value="12 V · branco 6500 K">12 V · branco 6500 K</option><option value="24 V · módulos fachada">24 V · módulos fachada</option><option value="WS2812B · RGB endereçável">WS2812B · RGB endereçável</option><option value="Sem iluminação">Sem iluminação</option></select></label>
-          <div class="form-actions"><button class="button primary" type="submit">Atualizar projeto <span>↗</span></button><button class="reset" id="resetBtn" type="button">Restaurar padrão</button></div>
+          <div class="form-actions"><button class="button primary" type="submit">Atualizar prévia <span>↗</span></button><button class="button generate" id="generateBtn" type="button">Gerar projeto <span>↓</span></button></div><button class="reset" id="resetBtn" type="button">Restaurar padrão</button>
         </form>
 
         <div class="preview-panel">
           <div class="preview-top"><span class="status-dot"></span><span>PRÉVIA PARAMÉTRICA</span><span class="preview-bed">A1 / 250 × 250 mm úteis</span></div>
-          <div class="preview-stage" id="previewStage"><div class="preview-letter" id="previewLetter">GLOW</div><div class="preview-leds"></div><div class="measure measure-w"><span id="measureW">900</span> mm</div><div class="measure measure-h"><span id="measureH">260</span> mm</div></div>
+          <div class="preview-stage" id="previewStage"><div class="preview-letter" id="previewLetter">GLOW</div><div class="preview-leds"></div><div class="measure measure-w"><span id="measureW">900</span> mm</div><div class="measure measure-h"><span id="measureH">260</span> mm</div><button class="resize-handle" id="resizeHandle" type="button" aria-label="Arraste para redimensionar a peça">↘</button><div class="touch-hint">ARRASTE O CANTO PARA REDIMENSIONAR</div></div>
           <div class="metrics-grid">
             <div><span>Módulos</span><strong id="modulesMetric">8</strong></div>
             <div><span>Mesas estimadas</span><strong id="platesMetric">2</strong></div>
@@ -113,6 +114,7 @@
           </div>
           <div class="validation" id="validationBox"><div class="validation-title"><span>✓</span><strong>Projeto compatível com o fluxo A1</strong></div><p id="validationText">As peças serão divididas em módulos com encaixes e organizadas em mesas de impressão.</p></div>
           <div class="export-row"><span>Saída prevista</span><span class="file-chip">✦ projeto.3mf</span><span class="file-chip">▧ gabarito.svg</span><span class="file-chip">▤ manual.pdf</span></div>
+          <div class="generate-result" id="generateResult" hidden><strong>Projeto gerado.</strong><span>O resumo foi baixado e está pronto para virar o pacote 3MF/STL na próxima etapa do motor de geometria.</span></div>
         </div>
       </div>
     </section>
