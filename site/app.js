@@ -155,9 +155,12 @@ function renderPlan(value) {
     map.classList.add('plate-drawing');
     const list = document.createElement('ul');
     for (const p of plate.pieces) {
+      const materialColor = plate.material.includes('Translucent') || plate.material.includes('Translúcido')
+        ? '#A9DCE8'
+        : '#293038';
       const path = svgTag('path', {
         d: signedPath(p.outline, (x,y) => [p.x + (p.mirror ? p.w-x+p.origin[0] : x-p.origin[0]), BED-y+p.origin[1]-p.y]),
-        fill: p.total > 1 ? '#bd713f' : '#367d6e', 'fill-rule': 'evenodd'
+        fill: p.total > 1 ? '#bd713f' : materialColor, 'fill-rule': 'evenodd'
       });
       map.append(path);
       const li = document.createElement('li');
