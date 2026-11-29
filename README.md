@@ -1,37 +1,30 @@
 # Gerador de Letreiros Bambu
 
-Site-protótipo e plano de implementação para um sistema que transforma texto ou logo em projetos fabricáveis para a Bambu Lab A1 Combo.
+[Abra o configurador](https://davimedeirosisj.github.io/gerador-letreiros-bambu/#configurador).
 
-## O que existe neste MVP
+O configurador processa texto, SVG e PNG monocromático no navegador. Ele mede os contornos, mantém a proporção quando ativada e traduz milímetros para centímetros ou metros. Dá para ajustar as medidas nos campos, pelo controle de largura, arrastando o canto ou usando uma pinça de dois dedos na prévia.
 
-- configurador de texto, estilo, dimensões e profundidade;
-- cálculo demonstrativo de módulos para a área útil da A1;
-- escolha de bico, qualidade, uso interno/externo, filamentos e LED;
-- alertas para ASA na A1 aberta e revisão de uso externo;
-- tradutor de milímetros para centímetros/meters em linguagem simples;
-- redimensionamento direto na prévia por toque ou mouse, usando o puxador no canto;
-- botão Gerar projeto com download do briefing em JSON;
-- mapa visual de mesas, colunas e letras que atravessam emendas;
-- geração de gabarito SVG e fonte paramétrica SCAD junto com o JSON;
-- visualização paramétrica no navegador;
-- plano de arquitetura, produção, entregáveis e roadmap;
-- workflow de GitHub Pages.
+## Produção
 
-## Próxima implementação do produto
+1. Escolha letra-caixa frontal, halo, painel, canal para neon ou relevo. Ajuste o bico, os filamentos e a folga.
+2. Veja as peças no mapa de mesas. O planejador usa 240 × 240 mm dentro do volume nominal da A1 de 256 × 256 × 256 mm. A divisão é feita sobre os contornos e as malhas. Chapas traseiras são incluídas onde a emenda oferece espaço.
+3. Gere e baixe o ZIP. Abra um 3MF por mesa no Bambu Studio, selecione o perfil da A1 e do filamento, confira as camadas e fatie.
 
-1. Entrada de texto e SVG real.
-2. Motor geométrico para corpo, face, traseira, LED e encaixes.
-3. Divisão em módulos com pinos e placas de emenda.
-4. Geração de STL/3MF multi-mesa.
-5. Perfis de filamento e atribuição AMS Lite.
-6. Fatiamento por Bambu Studio CLI.
-7. Estimativas reais de material e tempo.
-8. Manual e gabarito 1:1.
+O ZIP traz STL por peça, 3MF geométrico por mesa e filamento, gabarito SVG 1:1, manual PDF, configuração JSON e uma montagem SCAD que referencia os STL do pacote. O 3MF geométrico guarda modelos, material visual e posições e precisa ser fatiado. A tampa, a folga e as emendas devem ser conferidas em uma amostra física. O gabarito inclui uma linha de 50 mm para conferir a escala.
 
-## Execução local
+Para SVG, converta traços e textos em caminhos preenchidos no editor de vetores. Para PNG, use fundo transparente ou desenho escuro sobre fundo branco. O traçado do PNG é uma aproximação. O software não dimensiona as fixações estruturais de fachadas nem certifica a vedação do letreiro.
 
-Abra `site/index.html` no navegador ou sirva a pasta com qualquer servidor estático.
+## Fatiamento local opcional no Windows
 
-## Publicação
+É possível fatiar todas as mesas PLA ou PETG com o Bambu Studio via linha de comando. Use o executável da instalação ou o da distribuição ZIP oficial, junto da sua pasta `resources`. O script aplica os perfis herdados de máquina, bico, qualidade e filamento, conserva o arranjo da mesa e confere o perfil resultante. Abre um relatório JSON com os valores estimados pelo fatiador. Revise o perfil genérico conforme a marca do material e confirme a placa selecionada no aplicativo antes de imprimir. Para ABS, ASA e TPU, o fluxo solicita a escolha do perfil pelo Bambu Studio.
 
-O GitHub Actions em `.github/workflows/pages.yml` publica a pasta `site/` no GitHub Pages.
+```powershell
+npm ci
+npm run fatiar -- "E:\projetos\letreiro-fabricacao.zip" "E:\projetos\fatiado" "C:\Program Files\Bambu Studio\bambu-studio.exe"
+```
+
+Adicione o número da mesa como último argumento para fatiar somente aquela mesa. Use uma pasta de saída diferente ao repetir um teste. Cada mesa ganha um 3MF fatiado e uma pasta de trabalho com os perfis e o diagnóstico da CLI. O envio para a impressora é feito pelo usuário no Bambu Studio. [Documentação da CLI do Bambu Studio](https://github.com/bambulab/BambuStudio/wiki/Command-Line-Usage).
+
+## Desenvolvimento
+
+`npm ci`, `npm run dev`, `npm test` e `npm run build`. Os testes verificam o pacote pequeno, divisão real de GLOW com 900 × 260 mm, encaixe no espaço da mesa, malhas fechadas, traço estreito e estilos. GitHub Actions roda os testes e publica o build estático em `dist/`.

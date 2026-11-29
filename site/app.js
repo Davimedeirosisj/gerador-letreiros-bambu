@@ -1,319 +1,446 @@
+import opentype from 'opentype.js';
+import manropeUrl from '@fontsource/manrope/files/manrope-latin-800-normal.woff?url';
+import montserratUrl from '@fontsource/montserrat/files/montserrat-latin-700-normal.woff?url';
+import barlowUrl from '@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-700-normal.woff?url';
+import { readLogo, readPng, textOutlines } from './outlines.js';
+import { BED, designRules, materials, sourceBounds } from './geometry.js';
+
 const $ = (id) => document.getElementById(id);
-
 const form = $('builderForm');
-const fields = ['signText','signStyle','signWidth','signHeight','signDepth','clearance','fontChoice','nozzle','quality','usage','bodyFilament','faceFilament','ledType'];
-const limits = { width: { min: 40, max: 10000 }, height: { min: 40, max: 10000 }, depth: { min: 4, max: 180 } };
-let lastDimension = 'width';
-let proportionRatio = 900 / 260;
-let syncingDimensions = false;
+const fonts = { 'Manrope ExtraBold': manropeUrl, 'Montserrat Bold': montserratUrl, 'Barlow Semi Condensed': barlowUrl };
+const fontCache = new Map();
+const files = new Map();
+const formatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+let worker, timer, sequence = 0, lastAxis = 'width', busy = false;
+let plan, logo, logoName, logoSequence = 0, logoLoading = false, logoError;
+let source, sourceKey, dimensions, activeRequest, requestCounter = 0;
+let dirtyPlan = true;
 
-function friendlyMeasure(mm) {
-  if (mm >= 1000) return `${(mm / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m`;
-  return `${(mm / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} cm`;
+const svgTag = (name, attrs) => {
+  const element = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
+  return element;
+};
+const signedPath = (rings, transform) => rings.map(ring =>
+  'M' + ring.map(([x, y]) => transform(x,y).map(n => Number(n.toFixed(3))).join(',')).join('L') + 'Z'
+).join('');
+
+function status(message, isError = false) {
+  $('generateProgress').textContent = isError ? '' : message;
+  $('generateError').hidden = !isError;
+  $('generateError').textContent = isError ? message : '';
+  $('previewProgress').textContent = message;
+  $('previewProgress').classList.toggle('generate-error', isError);
 }
 
-function getLayout(text, width, height) {
-  const safeText = text || 'GLOW';
-  const columns = Math.max(1, Math.ceil(width / 240));
-  const rows = Math.max(1, Math.ceil(height / 240));
-  const factors = Array.from(safeText).map((char) => {
-    if (char === ' ') return 0.38;
-    if ('Iiljt'.includes(char)) return 0.42;
-    if ('MWQG'.includes(char)) return 1.08;
-    if ('OCDSBU'.includes(char)) return 0.93;
-    return 0.78;
-  });
-  const totalFactor = factors.reduce((sum, value) => sum + value, 0) + Math.max(0, factors.length - 1) * 0.12;
-  let cursor = 0;
-  const letters = Array.from(safeText).map((char, index) => {
-    const letterWidth = width * ((factors[index] + (index < factors.length - 1 ? 0.12 : 0)) / totalFactor);
-    const start = cursor;
-    const end = cursor + letterWidth;
-    cursor = end;
-    const firstColumn = Math.floor(start / 240) + 1;
-    const lastColumn = Math.floor(Math.max(start, end - 0.01) / 240) + 1;
-    const pieces = [];
-    for (let row = 1; row <= rows; row += 1) {
-      for (let column = firstColumn; column <= Math.min(columns, lastColumn); column += 1) {
-        pieces.push({ mesa: (row - 1) * columns + column, part: pieces.length + 1 });
-      }
-    }
-    return { char: char === ' ' ? 'ESPAÇO' : char, start, end, firstColumn, lastColumn, pieces, split: pieces.length > 1 };
-  });
-  const plates = [];
-  for (let row = 1; row <= rows; row += 1) {
-    for (let column = 1; column <= columns; column += 1) {
-      plates.push({
-        number: (row - 1) * columns + column, row, column, letters: [],
-        width: Math.min(240, width - (column - 1) * 240),
-        height: Math.min(240, height - (row - 1) * 240)
-      });
-    }
+function busyState(value) {
+  busy = value;
+  for (const id of ['generateBtn', 'previewGenerate']) {
+    $(id).disabled = value;
+    $(id).textContent = value ? 'Preparando arquivos…' : 'Gerar arquivos';
   }
-  for (const letter of letters) {
-    for (const piece of letter.pieces) {
-      plates[piece.mesa - 1].letters.push({
-        label: letter.char === 'ESPAÇO' ? '␠' : letter.char,
-        split: letter.split, part: piece.part, total: letter.pieces.length
-      });
-    }
-  }
-  return { columns, rows, plates, letters };
+  form.setAttribute('aria-busy', String(value));
 }
 
-function renderPlateMap(layout) {
-  $('divisionSummary').textContent = `${layout.plates.length} mesa${layout.plates.length === 1 ? '' : 's'} · ${layout.columns}×${layout.rows}`;
-  $('plateMap').innerHTML = layout.plates.map((plate) => {
-    const letters = plate.letters.length ? plate.letters.map((letter) => `<span class="plate-letter${letter.split ? ' split' : ''}" title="${letter.split ? `parte ${letter.part}/${letter.total}` : 'letra completa'}">${escapeXml(letter.label)}${letter.split ? `<sup>${letter.part}/${letter.total}</sup>` : ''}</span>`).join('') : '<small>Sem letra neste módulo</small>';
-    const note = plate.letters.some((letter) => letter.split) ? 'Tem emenda de letra neste módulo' : 'Módulo completo';
-    return `<article class="plate-card"><header><strong>Mesa ${plate.number}</strong><span>${plate.width}×${plate.height} mm</span></header><div class="plate-letters">${letters}</div><small>${note}</small></article>`;
-  }).join('');
-}
-
-function escapeScad(value) { return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"'); }
-
-function makeScad(project, layout) {
-  const text = escapeScad(project.texto);
-  return `// Gerador de Letreiros Bambu - arquivo paramétrico\n// Abra no OpenSCAD e altere "part" para body, face ou back.\n// Dimensões em milímetros. Mesas planejadas: ${layout.plates.length}.\ntext_value = "${text}";\nfont_name = "Liberation Sans:style=Bold";\nsign_width = ${project.dimensoes_mm.largura};\nsign_height = ${project.dimensoes_mm.altura};\ndepth = ${project.dimensoes_mm.profundidade};\nwall = 2.4;\nback = 2.4;\ndiffuser = 1.2;\npart = "body";\n\nmodule glyph_2d() { resize([sign_width, sign_height]) text(text_value, font=font_name, halign="left", valign="baseline"); }\nmodule body() { difference() { linear_extrude(height=depth) glyph_2d(); translate([0,0,back]) linear_extrude(height=depth-back) offset(delta=-wall) glyph_2d(); } }\nmodule face() { linear_extrude(height=diffuser) glyph_2d(); }\nmodule rear() { linear_extrude(height=back) offset(delta=wall) glyph_2d(); }\nif (part == "body") body();\nif (part == "face") face();\nif (part == "back") rear();\n// Layout calculado: ${layout.columns} coluna(s) × ${layout.rows} fileira(s).\n// Divisões: ${layout.letters.filter((letter) => letter.split).map((letter) => `${letter.char} (${letter.firstColumn}-${letter.lastColumn})`).join(', ') || 'nenhuma'}\n`;
-}
-
-function makeSvg(project, layout) {
-  const width = project.dimensoes_mm.largura;
-  const height = project.dimensoes_mm.altura;
-  const lines = [
-    ...Array.from({ length: layout.columns - 1 }, (_, index) => {
-      const x = (index + 1) * 240;
-      return `<line x1="${x}" y1="0" x2="${x}" y2="${height}"/>`;
-    }),
-    ...Array.from({ length: layout.rows - 1 }, (_, index) => {
-      const y = (index + 1) * 240;
-      return `<line x1="0" y1="${y}" x2="${width}" y2="${y}"/>`;
-    })
-  ].join('');
-  const labels = layout.plates.map(({ column, row, number }) =>
-    `<text x="${(column - 1) * 240 + 4}" y="${(row - 1) * 240 + 12}" font-size="10" fill="#9b541a">Mesa ${number}</text>`
-  ).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#f7fbf9" stroke="#0e7567" stroke-width="2"/><text x="${width / 2}" y="${height / 2}" text-anchor="middle" dominant-baseline="middle" font-family="Arial" font-weight="700" font-size="${Math.max(28, height * .48)}" fill="#0e7567">${escapeXml(project.texto)}</text><g stroke="#e58c48" stroke-width="1" stroke-dasharray="6 4">${lines}</g>${labels}<text x="8" y="${height - 8}" font-size="10" fill="#5d746c">Mapa estimado ${width} × ${height} mm · ${layout.plates.length} mesas</text></svg>`;
-}
-
-function escapeXml(value) { return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-
-function setDownload(id, content, filename, type) {
-  const link = $(id);
-  if (link.dataset.url) URL.revokeObjectURL(link.dataset.url);
-  const file = new File([content], filename, { type });
-  const url = URL.createObjectURL(file);
-  link.href = url;
-  link.dataset.url = url;
-  link.download = filename;
-  return file;
-}
-
-let generatedFiles = [];
-$('shareFiles').addEventListener('click', async () => {
-  $('shareStatus').textContent = '';
-  try {
-    await navigator.share({ files: generatedFiles });
-  } catch (error) {
-    if (error.name !== 'AbortError') {
-      $('shareStatus').textContent = 'O compartilhamento falhou. Use os botões de download.';
-    }
-  }
-});
-
-function updateProject(event) {
-  if (event) event.preventDefault();
+function clearFiles() {
+  for (const { url } of files.values()) URL.revokeObjectURL(url);
+  files.clear();
   $('generateResult').hidden = true;
-  $('generateError').hidden = true;
-  const text = ($('signText').value.trim() || 'GLOW').toUpperCase();
-  if (event?.target?.id === 'signHeight') lastDimension = 'height';
-  if (event?.target?.id === 'signWidth') lastDimension = 'width';
-  let width = Math.min(limits.width.max, Math.max(limits.width.min, Number($('signWidth').value) || 900));
-  let height = Math.min(limits.height.max, Math.max(limits.height.min, Number($('signHeight').value) || 260));
-  const depth = Math.min(limits.depth.max, Math.max(limits.depth.min, Number($('signDepth').value) || 48));
-
-  if ($('keepProportion').checked && !syncingDimensions) {
-    if (lastDimension === 'height') {
-      width = Math.round(height * proportionRatio);
-      if (width < limits.width.min) { width = limits.width.min; height = Math.round(width / proportionRatio); }
-    } else {
-      height = Math.round(width / proportionRatio);
-      if (height < limits.height.min) { height = limits.height.min; width = Math.round(height * proportionRatio); }
-    }
-    width = Math.min(limits.width.max, Math.max(limits.width.min, width));
-    height = Math.min(limits.height.max, Math.max(limits.height.min, height));
-  }
-  syncingDimensions = true;
-  $('signWidth').value = width;
-  $('signHeight').value = height;
-  $('signDepth').value = depth;
-  syncingDimensions = false;
-  const usage = $('usage').value;
-  const style = $('signStyle').value;
-  const segmentsX = Math.ceil(width / 240);
-  const segmentsY = Math.ceil(height / 240);
-  const modules = segmentsX * segmentsY;
-  const partsPerModule = style === 'flat' ? 1 : style === 'panel' ? 4 : style === 'neon' ? 2 : 3;
-  const parts = modules * partsPerModule;
-  const plates = Math.max(1, Math.ceil(parts / 8));
-  const hours = Math.max(1, Math.round((width * height * Math.max(depth, 12)) / 290000));
-  const minutes = (hours * 60 + Math.round((width + height) / 20)) % 60;
-
-  $('previewLetter').textContent = text;
-  $('previewLetter').style.fontSize = `${Math.max(40, Math.min(92, 110 - text.length * 4))}px`;
-  $('measureW').textContent = width;
-  $('measureH').textContent = height;
-  $('friendlySize').textContent = `${width} mm = ${friendlyMeasure(width)} de largura · ${height} mm = ${friendlyMeasure(height)} de altura`;
-  const recommendedMinimum = Math.max(limits.height.min, Math.round((width / proportionRatio) * 0.72));
-  $('minimumHeight').textContent = `Altura mínima recomendada para não achatar: ${recommendedMinimum} mm (${friendlyMeasure(recommendedMinimum)})`;
-  $('modulesMetric').textContent = modules;
-  $('platesMetric').textContent = plates;
-  $('partsMetric').textContent = parts;
-  $('timeMetric').textContent = `${hours}h ${String(minutes).padStart(2,'0')}m`;
-  const layout = getLayout(text, width, height);
-  renderPlateMap(layout);
-  $('modulesMetric').textContent = layout.plates.length;
-  $('platesMetric').textContent = layout.plates.length;
-  $('previewStage').dataset.style = style;
-
-  const validation = $('validationBox');
-  const validationText = $('validationText');
-  validation.classList.remove('warning');
-  let title = 'Projeto compatível com o fluxo A1';
-  let message = `${segmentsX} × ${segmentsY} módulos calculados para a área útil de 250 × 250 mm, com ${$('clearance').value} mm de folga por lado.`;
-  if (!$('keepProportion').checked && height < recommendedMinimum) {
-    validation.classList.add('warning');
-    title = 'Atenção: proporção muito achatada';
-    message = `A altura está abaixo do recomendado (${friendlyMeasure(recommendedMinimum)}). Ative “Ajustar proporção automaticamente” para preservar o formato.`;
-  }
-  if (usage === 'outdoor' && $('bodyFilament').value.startsWith('ASA')) {
-    validation.classList.add('warning');
-    title = 'Atenção: ASA na A1 aberta';
-    message = 'O corpo foi configurado em ASA, mas a A1 é aberta. Para fachada permanente, use impressora fechada ou altere o material.';
-  } else if (usage === 'outdoor') {
-    validation.classList.add('warning');
-    title = 'Uso externo requer revisão';
-    message = 'A A1 deve ser tratada como perfil interno. Revise UV, vedação, fixação e fonte antes de produzir uma fachada.';
-  } else if ($('bodyFilament').value.includes('ASA')) {
-    validation.classList.add('warning');
-    title = 'Material fora do perfil A1';
-    message = 'ASA exige controle térmico e não é o perfil recomendado para a A1 Combo.';
-  }
-  $('validationBox').querySelector('strong').textContent = title;
-  $('validationText').textContent = message;
-  return layout;
+  $('sheetDownloads').replaceChildren();
+  $('shareStatus').textContent = '';
 }
 
-form.addEventListener('submit', updateProject);
-fields.forEach((id) => $(id).addEventListener('input', updateProject));
-fields.forEach((id) => $(id).addEventListener('change', updateProject));
-$('keepProportion').addEventListener('change', () => {
-  if ($('keepProportion').checked) {
-    const currentWidth = Number($('signWidth').value);
-    const currentHeight = Number($('signHeight').value);
-    if (currentWidth > 0 && currentHeight > 0) proportionRatio = currentWidth / currentHeight;
+async function getFont(name) {
+  if (!fontCache.has(name)) {
+    fontCache.set(name, fetch(fonts[name]).then(res => {
+      if (!res.ok) throw new Error('Não foi possível carregar a fonte. Atualize a página e tente de novo.');
+      return res.arrayBuffer();
+    }).then(buffer => opentype.parse(buffer)).catch(error => {
+      fontCache.delete(name);
+      throw error;
+    }));
   }
-  updateProject();
-});
+  return fontCache.get(name);
+}
 
-$('resetBtn').addEventListener('click', () => {
-  $('signText').value = 'GLOW';
-  $('signStyle').value = 'front';
-  $('signWidth').value = '900';
-  $('signHeight').value = '260';
-  $('signDepth').value = '48';
-  $('clearance').value = '0.20';
-  $('fontChoice').value = 'Manrope ExtraBold';
-  $('nozzle').value = '0.4';
-  $('quality').value = 'Equilibrada';
-  $('usage').value = 'indoor';
-  $('bodyFilament').value = 'PLA Matte · Preto';
-  $('faceFilament').value = 'PLA Translucent · Branco';
-  $('ledType').value = '12 V · branco 4000 K';
-  $('keepProportion').checked = true;
-  proportionRatio = 900 / 260;
-  lastDimension = 'width';
-  updateProject();
-});
-
-updateProject();
-
-let resizeState = null;
-const resizeHandle = $('resizeHandle');
-resizeHandle.addEventListener('pointerdown', (event) => {
-  event.preventDefault();
-  resizeHandle.setPointerCapture(event.pointerId);
-  resizeState = { startX: event.clientX, startWidth: Number($('signWidth').value) || 900 };
-});
-resizeHandle.addEventListener('pointermove', (event) => {
-  if (!resizeState) return;
-  const nextWidth = Math.round(Math.max(40, Math.min(10000, resizeState.startWidth + (event.clientX - resizeState.startX) * 4)));
-  lastDimension = 'width';
-  $('signWidth').value = nextWidth;
-  updateProject();
-});
-resizeHandle.addEventListener('pointerup', () => { resizeState = null; });
-resizeHandle.addEventListener('pointercancel', () => { resizeState = null; });
-
-function generateProject() {
-  const layout = updateProject();
-  const project = {
-    produto: 'Gerador de Letreiros Bambu',
-    texto: $('previewLetter').textContent,
-    estilo: $('signStyle').value,
-    dimensoes_mm: { largura: Number($('signWidth').value), altura: Number($('signHeight').value), profundidade: Number($('signDepth').value) },
-    proporcao_travada: $('keepProportion').checked,
-    proporcao_largura_altura: Number((Number($('signWidth').value) / Number($('signHeight').value)).toFixed(3)),
-    altura_minima_recomendada_mm: Math.max(limits.height.min, Math.round((Number($('signWidth').value) / proportionRatio) * 0.72)),
-    impressora: 'Bambu Lab A1 Combo',
-    bico_mm: Number($('nozzle').value),
-    qualidade: $('quality').value,
-    uso: $('usage').value,
-    filamento_corpo: $('bodyFilament').value,
-    filamento_face: $('faceFilament').value,
-    led: $('ledType').value,
-    mesas: layout.plates.map((plate) => ({ mesa: plate.number, fileira: plate.row, coluna: plate.column, letras: plate.letters.map((letter) => ({ letra: letter.label, parte: letter.split ? `${letter.part}/${letter.total}` : 'completa' })) })),
-    divisoes_por_letra: layout.letters.filter((letter) => letter.split).map((letter) => ({
-      letra: letter.char,
-      mesas: letter.pieces.map((piece) => piece.mesa).join(', ')
-    })),
-    saidas_planejadas: ['projeto.scad', 'gabarito.svg', 'projeto.json', 'projeto.3mf (próxima integração)', 'pecas-stl.zip (próxima integração)'],
-    status: 'pacote paramétrico gerado; STL/3MF dependem do motor de geometria final'
+function readOptions() {
+  const number = (id) => {
+    const field = $(id);
+    if (!field.value || !field.validity.valid) {
+      throw new Error(`Confira o campo “${field.closest('label').firstChild.textContent.trim()}”.`);
+    }
+    return Number(field.value);
   };
-  const json = JSON.stringify(project, null, 2);
-  const slug = project.texto.normalize('NFD').toLowerCase()
-    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'letreiro';
-  generatedFiles = [
-    setDownload('downloadBriefing', json, `${slug}-projeto.json`, 'application/json'),
-    setDownload('downloadScad', makeScad(project, layout), `${slug}-modelo.scad`, 'text/plain'),
-    setDownload('downloadSvg', makeSvg(project, layout), `${slug}-gabarito.svg`, 'image/svg+xml')
-  ];
-  $('shareFiles').hidden = !(navigator.share && navigator.canShare?.({ files: generatedFiles }));
-  $('shareStatus').textContent = '';
-  $('copySummary').textContent = 'Copiar resumo';
-  const splitText = project.divisoes_por_letra.length ? ` Divisão detectada nas letras: ${project.divisoes_por_letra.map((item) => `${item.letra} (${item.mesas})`).join(', ')}.` : ' Nenhuma letra cruza uma divisão.';
-  $('generatedSummary').textContent = `${project.texto} foi dividido em ${layout.plates.length} mesa(s), com ${project.dimensoes_mm.largura} mm (${friendlyMeasure(project.dimensoes_mm.largura)}) de largura e ${project.dimensoes_mm.altura} mm (${friendlyMeasure(project.dimensoes_mm.altura)}) de altura.${splitText} Baixe o SCAD, o mapa SVG e o JSON abaixo.`;
+  const style = $('signStyle').value;
+  return {
+    name: logo ? logoName : $('signText').value.trim().normalize('NFC'),
+    style, logo: Boolean(logo), font: logo ? logo.format : $('fontChoice').value,
+    width: lastAxis === 'height' && $('keepProportion').checked ? 0 : number('signWidth'),
+    height: lastAxis === 'width' && $('keepProportion').checked ? 0 : number('signHeight'),
+    depth: number('signDepth'), fit: $('fitMode').value === 'custom' ? number('clearance') : null,
+    join: $('joinMode').value, wire: number('wireSize'), channel: style === 'neon' ? number('channelSize') : 5,
+    nozzle: Number($('nozzle').value), quality: $('quality').value, led: style === 'flat' ? 'Sem iluminação' : $('ledType').value,
+    usage: $('usage').value, locked: $('keepProportion').checked,
+    body: $('bodyFilament').value, face: $('faceFilament').value
+  };
+}
+
+const measure = (mm) => mm >= 1000 ? `${formatter.format(mm/1000)} m` : `${formatter.format(mm/10)} cm`;
+const oneDecimal = n => Number(n.toFixed(1));
+
+function syncSize(options, ratio) {
+  if (options.locked) {
+    if (lastAxis === 'height') options.width = Math.max(.1, oneDecimal(options.height * ratio));
+    else options.height = Math.max(.1, oneDecimal(options.width / ratio));
+  }
+  $('signWidth').value = options.width;
+  $('signHeight').value = options.height;
+  $('measureW').textContent = formatter.format(options.width);
+  $('measureH').textContent = formatter.format(options.height);
+  $('friendlySize').textContent = `${measure(options.width)} de largura × ${measure(options.height)} de altura × ${measure(options.depth)} de profundidade`;
+  $('sizeSlider').value = Math.min(2000, options.width);
+  $('proportionHelp').textContent = options.locked ? 'Ao mudar um lado, o outro acompanha o formato original.' : 'A largura e a altura são independentes. A peça pode ficar achatada ou esticada.';
+  dimensions = { ...options, ratio };
+}
+
+function settingsVisibility() {
+  const style = $('signStyle').value;
+  $('channelField').hidden = style !== 'neon';
+  $('clearanceField').hidden = $('fitMode').value !== 'custom';
+  $('fontChoice').disabled = Boolean(logo);
+  $('signText').disabled = Boolean(logo);
+  $('removeLogo').hidden = !(logo || logoError || logoLoading);
+  $('wireField').hidden = style === 'flat' || $('ledType').value === 'Sem iluminação';
+}
+
+function drawPreview(options, segments, input) {
+  const svg = $('previewLetter');
+  svg.setAttribute('viewBox', `-2 -2 ${options.width+4} ${options.height+4}`);
+  svg.replaceChildren();
+  if (segments) {
+    const colors = ['#B9FFE6', '#9CCEF8', '#FED097', '#C8AAF8', '#F6AEAE'];
+    for (const segment of segments) svg.append(svgTag('path', {
+      d: signedPath(segment.outline, (x,y) => [x,options.height-y]),
+      fill: colors[(segment.part-1)%colors.length], 'fill-opacity': segment.id === 0 ? 0.34 : 1,
+      'fill-rule': 'evenodd', stroke: '#243D38', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke'
+    }));
+    return;
+  }
+  const bounds = sourceBounds(input);
+  for (const item of input) svg.append(svgTag('path', {
+    d: signedPath(item.rings, (x,y) => [(x-bounds.x0)*options.width/bounds.w, options.height-(y-bounds.y0)*options.height/bounds.h]),
+    fill: '#B9FFE6', 'fill-rule': item.fillRule === 'EvenOdd' ? 'evenodd' : 'nonzero'
+  }));
+}
+
+function renderPlan(value) {
+  plan = value;
+  dirtyPlan = false;
+  const pieces = value.plates.flatMap(p => p.pieces);
+  $('modulesMetric').textContent = value.segments.length;
+  $('platesMetric').textContent = value.plates.length;
+  $('partsMetric').textContent = pieces.length;
+  $('massMetric').textContent = `~${formatter.format(Math.round(pieces.reduce((sum,p) => sum+p.mass,0)))} g`;
+  $('divisionSummary').textContent = `${value.plates.length} ${value.plates.length === 1 ? 'mesa' : 'mesas'}`;
+  drawPreview(value.options, value.segments);
+  $('plateMap').replaceChildren();
+  for (const plate of value.plates) {
+    const card = document.createElement('details');
+    card.className = 'plate-card';
+    const heading = document.createElement('summary');
+    heading.textContent = `Mesa ${plate.number} · ${plate.pieces.length} ${plate.pieces.length === 1 ? 'peça' : 'peças'}`;
+    const material = document.createElement('small');
+    material.textContent = plate.material;
+    const map = svgTag('svg', { viewBox: `0 0 ${BED} ${BED}`, role: 'img', 'aria-label': `Posições das peças na mesa ${plate.number}` });
+    map.classList.add('plate-drawing');
+    const list = document.createElement('ul');
+    for (const p of plate.pieces) {
+      const path = svgTag('path', {
+        d: signedPath(p.outline, (x,y) => [p.x + (p.mirror ? p.w-x+p.origin[0] : x-p.origin[0]), BED-y+p.origin[1]-p.y]),
+        fill: p.total > 1 ? '#bd713f' : '#367d6e', 'fill-rule': 'evenodd'
+      });
+      map.append(path);
+      const li = document.createElement('li');
+      li.textContent = `${p.key} · ${p.label}${p.total > 1 ? ` (${p.part}/${p.total})` : ''} · ${p.role.replaceAll('-', ' ')}${p.joins ? ` une ${p.joins.join(' e ')}` : ''}`;
+      list.append(li);
+    }
+    const labels = document.createElement('div');
+    labels.className = 'plate-letters';
+    for (const label of new Set(plate.pieces.map(p => p.label + (p.total > 1 ? ` ${p.part}/${p.total}` : '')))) {
+      const badge = document.createElement('span');
+      badge.className = 'plate-letter' + (label.includes('/') ? ' split' : '');
+      badge.textContent = label;
+      labels.append(badge);
+    }
+    card.append(heading, material, map, labels, list);
+    // Keep the map and at-a-glance letter labels visible even when details are collapsed.
+    heading.append(material, map, labels);
+    $('plateMap').append(card);
+  }
+  $('validationBox').classList.toggle('warning', value.warnings.length > 0);
+  $('validationBox').querySelector('strong').textContent = value.warnings.length ? 'Pontos para revisar' : 'As peças cabem na área planejada da A1';
+  $('validationText').textContent = value.warnings.join(' ') || 'O mapa mostra as posições usadas nos 3MF. Confirme a área no Bambu Studio ao escolher a placa e o perfil.';
+}
+
+function download(link, descriptor) {
+  const file = new File([descriptor.bytes], descriptor.name, { type: descriptor.type });
+  const url = URL.createObjectURL(file);
+  files.set(descriptor.name, { url, file });
+  link.href = url;
+  link.download = file.name;
+}
+
+function showFiles(payload) {
+  download($('downloadZip'), payload.zip);
+  download($('downloadSvg'), payload.svg);
+  download($('downloadPdf'), payload.pdf);
+  download($('downloadBriefing'), payload.json);
+  payload.sheets.forEach((sheet, i) => {
+    const link = document.createElement('a');
+    link.className = 'button small-download';
+    link.textContent = `Baixar 3MF da mesa ${plan.plates[i].number}`;
+    download(link, sheet);
+    $('sheetDownloads').append(link);
+  });
+  const zip = files.get(payload.zip.name).file;
+  $('shareFiles').hidden = !navigator.share || !navigator.canShare?.({ files: [zip] });
+  $('generatedSummary').textContent = `${plan.options.name} · ${plan.plates.length} ${plan.plates.length === 1 ? 'mesa' : 'mesas'}. Abra os 3MF no Bambu Studio, confirme os filamentos e fatie.`;
   $('generateResult').hidden = false;
   $('generateResult').focus({ preventScroll: true });
   $('generateResult').scrollIntoView({ block: 'start' });
 }
 
-$('generateBtn').addEventListener('click', () => {
+function onWorker({ data }) {
+  if (data.request !== activeRequest?.id || activeRequest.sequence !== sequence) {
+    if (data.request === activeRequest?.id && ['plan','error','files'].includes(data.type)) {
+      activeRequest = null;
+      if (dirtyPlan) queuePreview(0);
+    }
+    return;
+  }
+  if (data.type === 'minimum') {
+    $('minimumHeight').textContent = `Altura mínima indicativa: ${measure(data.value)} (${data.value} mm) em proporção original. A geração confere os traços e o espaço interno.`;
+    return;
+  }
+  if (data.type === 'error') {
+    activeRequest = null;
+    busyState(false);
+    status(data.value, true);
+  }
+  if (data.type === 'progress') status(data.value);
+  if (data.type === 'plan') {
+    renderPlan(data.value);
+    if (!activeRequest.exportFiles) {
+      activeRequest = null;
+      status('');
+    }
+  }
+  if (data.type === 'files') {
+    activeRequest = null;
+    busyState(false);
+    status('Arquivos gerados.');
+    showFiles(data.value);
+  }
+}
+
+function connectWorker() {
+  if (worker) return;
+  worker = new Worker(new URL('./geometry-worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = onWorker;
+  worker.onerror = (event) => {
+    console.error(event);
+    activeRequest = null;
+    worker.terminate();
+    worker = null;
+    busyState(false);
+    status('Não foi possível iniciar o motor 3D. Recarregue o site ou tente outro navegador.', true);
+  };
+}
+
+async function calculate(exportFiles = false) {
+  clearTimeout(timer);
+  if (activeRequest && !exportFiles) return;
+  const revision = sequence;
   try {
-    generateProject();
+    if (logoError) throw new Error(logoError);
+    if (logoLoading) throw new Error('Aguarde a leitura do SVG.');
+    settingsVisibility();
+    const o = readOptions();
+    if (!o.name) throw new Error('Digite o texto do letreiro ou escolha um logo SVG.');
+    const key = logo ? `logo:${logoSequence}` : `${o.font}:${o.name}`;
+    if (sourceKey !== key) {
+      const input = logo || textOutlines(await getFont(o.font), o.name, o.font === 'Barlow Semi Condensed' ? 18 : 35);
+      if (revision !== sequence) return;
+      source = input;
+      sourceKey = key;
+    }
+    const b = sourceBounds(source);
+    syncSize(o, b.w / b.h);
+    drawPreview(o, null, source);
+    $('minimumHeight').textContent = 'Calculando o tamanho mínimo…';
+    const minDepth = designRules(o).minDepth;
+    if (o.depth < minDepth) throw new Error(`Aumente a profundidade para pelo menos ${minDepth} mm.`);
+    connectWorker();
+    activeRequest = { id: ++requestCounter, sequence: revision, exportFiles };
+    worker.postMessage({ input: source, options: o, exportFiles, request: activeRequest.id,
+      minimumKey: JSON.stringify([sourceKey, o.style, o.nozzle, o.usage, o.fit, o.face, o.body, o.channel]) });
+    status(exportFiles ? 'Validando contornos e criando as peças…' : 'Calculando as mesas…');
   } catch (error) {
-    console.error('Erro ao gerar o projeto', error);
-    $('generateError').hidden = false;
+    if (revision !== sequence) return;
+    busyState(false);
+    status(error.message, true);
+  }
+}
+
+function queuePreview(delay = 200) {
+  clearTimeout(timer);
+  timer = setTimeout(() => calculate(), delay);
+}
+
+function changed(target, skipPreview = false) {
+  sequence++;
+  if (target === 'signHeight') lastAxis = 'height';
+  if (target === 'signWidth') lastAxis = 'width';
+  clearFiles();
+  status('');
+  dirtyPlan = true;
+  for (const id of ['modulesMetric','platesMetric','partsMetric','massMetric']) $(id).textContent = '—';
+  $('divisionSummary').textContent = 'Calculando…';
+  $('minimumHeight').textContent = '';
+  $('plateMap').replaceChildren();
+  $('validationBox').classList.remove('warning');
+  $('validationBox').querySelector('strong').textContent = 'Área planejada da A1';
+  $('validationText').textContent = 'Até 240 × 240 mm por mesa, com margens entre as peças.';
+  if (busy) {
+    worker?.terminate();
+    worker = null;
+    activeRequest = null;
+    busyState(false);
+  }
+  settingsVisibility();
+  if (!skipPreview) queuePreview();
+}
+
+form.addEventListener('input', ({ target }) => {
+  if (target.id !== 'logoFile') changed(target.id);
+});
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (busy || logoLoading) return;
+  clearFiles();
+  busyState(true);
+  calculate(true);
+});
+$('logoFile').addEventListener('change', async ({ target }) => {
+  const file = target.files[0];
+  if (!file) return;
+  const request = ++logoSequence;
+  logoLoading = true;
+  logo = logoError = null;
+  changed(null, true);
+  $('logoStatus').textContent = 'Lendo o logo…';
+  try {
+    const png = /\.png$/i.test(file.name) || file.type === 'image/png';
+    const parsed = png ? await readPng(file) : await readLogo(file);
+    if (request !== logoSequence) return;
+    logo = parsed;
+    logo.format = png ? 'PNG vetorizado' : 'SVG';
+    logoName = file.name.replace(/\.(svg|png)$/i, '').slice(0, 56);
+    $('logoStatus').textContent = `Logo ativo: ${logoName}`;
+  } catch (error) {
+    if (request !== logoSequence) return;
+    logoError = error.message;
+    $('logoStatus').textContent = logoError;
+  } finally {
+    if (request === logoSequence) {
+      logoLoading = false;
+      changed();
+    }
+  }
+});
+function resetLogo() {
+  logoSequence++;
+  logoLoading = false;
+  logo = logoError = null;
+  $('logoFile').value = '';
+  $('logoStatus').textContent = '';
+}
+$('removeLogo').addEventListener('click', () => { resetLogo(); changed(); });
+$('resetBtn').addEventListener('click', () => {
+  form.reset();
+  resetLogo();
+  lastAxis = 'width';
+  changed();
+});
+$('shareFiles').addEventListener('click', async () => {
+  const zip = [...files.values()][0]?.file;
+  if (!zip) return;
+  try {
+    await navigator.share({ files: [zip] });
+  } catch (error) {
+    if (error.name !== 'AbortError') $('shareStatus').textContent = 'Use o botão Baixar pacote ZIP para salvar no aparelho.';
   }
 });
 
-$('copySummary').addEventListener('click', async () => {
-  const text = $('generatedSummary').textContent;
-  try {
-    await navigator.clipboard.writeText(text);
-    $('copySummary').textContent = 'Resumo copiado ✓';
-    setTimeout(() => { $('copySummary').textContent = 'Copiar resumo'; }, 1800);
-  } catch {
-    $('copySummary').textContent = 'Selecione o resumo acima';
-  }
+function resize(width, height) {
+  $('signWidth').value = oneDecimal(Math.max(8, Math.min(10000, width)));
+  if (!$('keepProportion').checked) $('signHeight').value = oneDecimal(Math.max(8, Math.min(10000, height)));
+  changed('signWidth');
+  if (!dimensions || !source) return;
+  const options = readOptions();
+  syncSize(options, dimensions.ratio);
+  drawPreview(options, null, source);
+}
+$('sizeSlider').addEventListener('input', event => resize(Number(event.target.value), dimensions?.height || 40));
+
+const handle = $('resizeHandle');
+let drag;
+handle.addEventListener('pointerdown', event => {
+  if (!dimensions) return;
+  handle.setPointerCapture(event.pointerId);
+  drag = { ...dimensions, x: event.clientX, y: event.clientY, scale: dimensions.width / Math.max(160, $('previewStage').clientWidth * 0.75) };
 });
+handle.addEventListener('pointermove', event => {
+  if (!drag) return;
+  resize(drag.width + (event.clientX-drag.x)*drag.scale, drag.height + (event.clientY-drag.y)*drag.scale);
+});
+handle.addEventListener('lostpointercapture', () => { drag = null; });
+handle.addEventListener('keydown', event => {
+  if (!dimensions || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
+  event.preventDefault();
+  const delta = event.shiftKey ? 50 : 10;
+  const direction = ['ArrowLeft','ArrowDown'].includes(event.key) ? -1 : 1;
+  resize(dimensions.width + delta*direction, dimensions.height + delta*direction);
+});
+
+const canvas = $('previewLetter');
+const touches = new Map();
+let pinch;
+function touchDistance() {
+  const [a,b] = touches.values();
+  return Math.hypot(a.x-b.x, a.y-b.y);
+}
+canvas.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'touch' || !dimensions) return;
+  canvas.setPointerCapture(event.pointerId);
+  touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (touches.size === 2) pinch = { width: dimensions.width, height: dimensions.height, distance: Math.max(10, touchDistance()) };
+});
+canvas.addEventListener('pointermove', event => {
+  if (!touches.has(event.pointerId)) return;
+  touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (!pinch || touches.size !== 2) return;
+  const scale = touchDistance() / pinch.distance;
+  resize(pinch.width * scale, pinch.height * scale);
+});
+canvas.addEventListener('lostpointercapture', event => {
+  touches.delete(event.pointerId);
+  if (touches.size < 2) pinch = null;
+});
+
+for (const name of Object.keys(materials)) {
+  if (![...$('bodyFilament').options].some(o => o.value === name)) $('bodyFilament').add(new Option(name));
+  if (![...$('faceFilament').options].some(o => o.value === name)) $('faceFilament').add(new Option(name));
+}
+settingsVisibility();
+queuePreview(0);

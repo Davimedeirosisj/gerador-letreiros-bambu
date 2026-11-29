@@ -1,0 +1,22 @@
+{
+  "name": "gerador-letreiros-bambu",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite site --base ./",
+    "build": "vite build site --base ./ --outDir ../dist --emptyOutDir",
+    "test": "node --test test/production.test.js",
+    "fatiar": "node scripts/fatiar.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow-semi-condensed": "5.3.0",
+    "@fontsource/manrope": "5.3.0",
+    "@fontsource/montserrat": "5.3.0",
+    "fflate": "0.8.3",
+    "manifold-3d": "3.5.5",
+    "opentype.js": "1.3.4",
+    "pdf-lib": "1.17.1",
+    "svgpath": "2.6.0"
+  },
+  "devDependencies": { "vite": "7.3.8" }
+}
