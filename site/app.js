@@ -184,7 +184,9 @@ function renderPlan(value) {
   }
   $('validationBox').classList.toggle('warning', value.warnings.length > 0);
   $('validationBox').querySelector('strong').textContent = value.warnings.length ? 'Pontos para revisar' : 'As peças cabem na área planejada da A1';
-  $('validationText').textContent = value.warnings.join(' ') || 'O mapa mostra as posições usadas nos 3MF. Confirme a área no Bambu Studio ao escolher a placa e o perfil.';
+  $('validationText').textContent = value.warnings.length
+    ? `${value.warnings.join(' ')} A geração continua liberada para teste; confirme a fita e a montagem antes de usar como peça final.`
+    : 'O mapa mostra as posições usadas nos 3MF. Confirme a área no Bambu Studio ao escolher a placa e o perfil.';
 }
 
 function download(link, descriptor) {
