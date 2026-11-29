@@ -81,7 +81,8 @@
             <label>Largura final (mm)<input id="signWidth" type="number" min="40" max="10000" value="900" /></label>
             <label>Altura final (mm)<input id="signHeight" type="number" min="40" max="10000" value="260" /></label>
           </div>
-          <div class="easy-language"><span>Tradutor de medida</span><strong id="friendlySize">900 mm = 90 cm de largura</strong><small>Você pode arrastar o canto da peça na prévia para aumentar ou diminuir com o dedo.</small></div>
+          <div class="easy-language"><span>Tradutor de medida</span><strong id="friendlySize">900 mm = 90 cm de largura</strong><small id="minimumHeight">Altura mínima recomendada: calculando…</small><small>Você pode arrastar o canto da peça na prévia para aumentar ou diminuir com o dedo.</small></div>
+          <label class="proportion-toggle"><input id="keepProportion" type="checkbox" checked /><span><strong>Ajustar proporção automaticamente</strong><small>Quando você mudar a largura, a altura acompanha. Assim a letra não fica achatada.</small></span></label>
           <div class="field-row">
             <label>Profundidade (mm)<input id="signDepth" type="number" min="4" max="180" value="48" /></label>
             <label>Folga de encaixe<input id="clearance" type="number" min="0.1" max="0.8" step="0.05" value="0.20" /></label>
@@ -114,7 +115,7 @@
           </div>
           <div class="validation" id="validationBox"><div class="validation-title"><span>✓</span><strong>Projeto compatível com o fluxo A1</strong></div><p id="validationText">As peças serão divididas em módulos com encaixes e organizadas em mesas de impressão.</p></div>
           <div class="export-row"><span>Saída prevista</span><span class="file-chip">✦ projeto.3mf</span><span class="file-chip">▧ gabarito.svg</span><span class="file-chip">▤ manual.pdf</span></div>
-          <div class="generate-result" id="generateResult" hidden><strong>Projeto gerado nesta sessão.</strong><span id="generatedSummary">Seu briefing apareceu aqui.</span><div class="result-actions"><a class="button small-download" id="downloadBriefing" href="#" download>Baixar briefing</a><button class="button copy-summary" id="copySummary" type="button">Copiar resumo</button></div></div>
+          <div class="generate-result" id="generateResult" aria-live="polite" hidden><strong>Projeto gerado nesta sessão.</strong><span id="generatedSummary">Seu briefing apareceu aqui.</span><div class="result-actions"><a class="button small-download" id="downloadBriefing" href="#" download>Baixar briefing</a><button class="button copy-summary" id="copySummary" type="button">Copiar resumo</button></div></div>
         </div>
       </div>
     </section>
