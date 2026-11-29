@@ -115,6 +115,52 @@ function settingsVisibility() {
   $('ledWidthField').hidden = style === 'flat' || $('ledType').value === 'Sem iluminação';
 }
 
+const presetValues = {
+  fachada: { style: 'front', usage: 'outdoor', body: 'PETG · Preto', face: 'PETG Translucent · Branco', led: '12 V · branco 4000 K', depth: 48, ledWidth: 10, join: 'bridge' },
+  painel: { style: 'panel', usage: 'indoor', body: 'PETG · Preto', face: 'PETG Translucent · Branco', led: '12 V · branco 4000 K', depth: 32, ledWidth: 10, join: 'straight' },
+  halo: { style: 'halo', usage: 'outdoor', body: 'PETG · Preto', face: 'PETG Translucent · Branco', led: '12 V · branco 4000 K', depth: 48, ledWidth: 10, join: 'straight' },
+  neon: { style: 'neon', usage: 'indoor', body: 'PLA Matte · Preto', face: 'Sem face', led: '12 V · branco 4000 K', depth: 24, ledWidth: 8, channel: 8, join: 'straight' },
+  relevo: { style: 'flat', usage: 'indoor', body: 'PLA Matte · Preto', face: 'Sem face', led: 'Sem iluminação', depth: 8, ledWidth: 0, join: 'straight' }
+};
+
+function applyPreset(name) {
+  const preset = presetValues[name];
+  if (!preset) return;
+  const fieldIds = { style: 'signStyle', usage: 'usage', body: 'bodyFilament', face: 'faceFilament', led: 'ledType', depth: 'signDepth', ledWidth: 'ledWidth', join: 'joinMode', channel: 'channelSize' };
+  for (const [field, value] of Object.entries(preset)) {
+    const id = fieldIds[field];
+    const element = $(id);
+    if (!element || !('value' in element)) continue;
+    element.value = value;
+  }
+  if (preset.ledWidth === 0) $('ledWidth').value = 10;
+  settingsVisibility();
+  changed('presetChoice');
+}
+
+function renderLayerLegend(pieces) {
+  const counts = new Map();
+  const labels = {
+    'corpo-fundo-integrado': ['Corpo / fundo', 'Filamento opaco selecionado'],
+    'corpo-frente-opaca': ['Corpo frontal opaco', 'Filamento opaco selecionado'],
+    face: ['Tampa / difusor', 'Filamento translúcido selecionado'],
+    'tampa-traseira': ['Tampa traseira', 'Filamento selecionado'],
+    relevo: ['Relevo sem LED', 'Filamento do corpo'],
+    emenda: ['Emendas', 'Filamento do corpo']
+  };
+  for (const piece of pieces) counts.set(piece.role, (counts.get(piece.role) || 0) + 1);
+  const list = $('layerList');
+  list.replaceChildren();
+  for (const [role, total] of counts) {
+    const [title, material] = labels[role] || [role.replaceAll('-', ' '), 'Material do modelo'];
+    const item = document.createElement('span');
+    item.className = 'layer-item';
+    item.innerHTML = `<strong>${title}</strong><small>${material} · ${total} ${total === 1 ? 'peça' : 'peças'}</small>`;
+    list.append(item);
+  }
+  $('layerLegend').hidden = counts.size === 0;
+}
+
 function drawPreview(options, segments, input) {
   const svg = $('previewLetter');
   svg.setAttribute('viewBox', `-2 -2 ${options.width+4} ${options.height+4}`);
@@ -144,6 +190,7 @@ function renderPlan(value) {
   $('partsMetric').textContent = pieces.length;
   $('massMetric').textContent = `~${formatter.format(Math.round(pieces.reduce((sum,p) => sum+p.mass,0)))} g`;
   $('divisionSummary').textContent = `${value.plates.length} ${value.plates.length === 1 ? 'mesa' : 'mesas'}`;
+  renderLayerLegend(pieces);
   drawPreview(value.options, value.segments);
   $('plateMap').replaceChildren();
   for (const plate of value.plates) {
@@ -318,6 +365,8 @@ function changed(target, skipPreview = false) {
   $('divisionSummary').textContent = 'Calculando…';
   $('minimumHeight').textContent = '';
   $('plateMap').replaceChildren();
+  $('layerLegend').hidden = true;
+  $('layerList').replaceChildren();
   $('validationBox').classList.remove('warning');
   $('validationBox').querySelector('strong').textContent = 'Área planejada da A1';
   $('validationText').textContent = 'Até 240 × 240 mm por mesa, com margens entre as peças.';
@@ -332,8 +381,9 @@ function changed(target, skipPreview = false) {
 }
 
 form.addEventListener('input', ({ target }) => {
-  if (target.id !== 'logoFile') changed(target.id);
+  if (target.id !== 'logoFile' && target.id !== 'presetChoice') changed(target.id);
 });
+$('presetChoice').addEventListener('change', ({ target }) => applyPreset(target.value));
 form.addEventListener('submit', event => {
   event.preventDefault();
   if (busy || logoLoading) return;

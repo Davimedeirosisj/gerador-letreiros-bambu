@@ -47,6 +47,17 @@
           <small class="field-help">Use SVG com caminhos preenchidos para mais precisão. Em PNG, use fundo transparente ou desenho escuro em fundo branco. A geometria é monocromática.</small>
           <small id="logoStatus" role="status"></small>
           <button class="reset" id="removeLogo" type="button" hidden>Voltar para texto</button>
+          <label>Predefinição rápida
+            <select id="presetChoice">
+              <option value="">Personalizado</option>
+              <option value="fachada">Fachada externa · PETG + tampa</option>
+              <option value="painel">Painel luminoso · difusor amplo</option>
+              <option value="halo">Halo traseiro · parede</option>
+              <option value="neon">Canal para fita LED</option>
+              <option value="relevo">Relevo sem iluminação</option>
+            </select>
+            <small class="field-help">Escolha um ponto de partida. Depois você pode ajustar qualquer medida.</small>
+          </label>
           <label>Modelo<select id="signStyle">
             <option value="front">Letra-caixa frontal</option>
             <option value="halo">Iluminação halo traseira</option>
@@ -110,6 +121,11 @@
           <div class="division-panel">
             <div class="division-heading"><div><strong>Mapa de mesas</strong><small>Toque em uma mesa para ver as peças e as partes de cada letra.</small></div><span id="divisionSummary"></span></div>
             <div class="plate-map" id="plateMap"></div>
+          </div>
+          <div class="layer-legend" id="layerLegend" hidden>
+            <strong>Camadas e materiais</strong>
+            <small>O pacote separa corpo, tampa/difusor, relevo e emendas para facilitar a montagem.</small>
+            <div class="layer-list" id="layerList"></div>
           </div>
           <div class="validation" id="validationBox"><div class="validation-title"><strong>Área planejada da A1</strong></div><p id="validationText">Até 240 × 240 mm por mesa, com margens entre as peças.</p></div>
           <div class="generate-result" id="generateResult" tabindex="-1" aria-labelledby="generatedTitle" role="region" hidden>

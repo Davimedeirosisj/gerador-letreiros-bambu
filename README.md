@@ -4,6 +4,12 @@
 
 O configurador processa texto, SVG e PNG monocromático no navegador. Ele mede os contornos, mantém a proporção quando ativada e traduz milímetros para centímetros ou metros. Dá para ajustar as medidas nos campos, pelo controle de largura, arrastando o canto ou usando uma pinça de dois dedos na prévia.
 
+As predefinições rápidas servem como ponto de partida para fachada, painel luminoso,
+halo, canal de LED e relevo. Depois de escolher uma delas, todos os campos continuam
+editáveis. A legenda de camadas identifica no resultado o corpo, a tampa/difusor, o
+relevo e as emendas. A análise funcional que orientou essas melhorias está em
+[`docs/analise-letramaker.md`](docs/analise-letramaker.md).
+
 ## Produção
 
 1. Escolha letra-caixa frontal, halo, painel, canal para neon ou relevo. Ajuste o bico, os filamentos e a folga.
