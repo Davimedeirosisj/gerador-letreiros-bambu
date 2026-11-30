@@ -46,6 +46,10 @@
       <div class="builder-grid">
         <form class="control-panel" id="builderForm" novalidate>
           <div class="panel-heading"><h3>Forma e tamanho</h3></div>
+          <label>Tipo de projeto<select id="projectType">
+            <option value="letter">Letreiro, letra ou logo</option>
+            <option value="book-nook">Cantinho com Jesus · estante e cadeira</option>
+          </select><small class="field-help">O segundo modo cria a peça decorativa completa em partes separadas.</small></label>
           <label>Nome ou texto<input id="signText" type="text" value="GLOW" maxlength="24"></label>
           <label>Logo SVG ou PNG (opcional)<input id="logoFile" type="file" accept=".svg,.png,image/svg+xml,image/png"></label>
           <small class="field-help">Use SVG com caminhos preenchidos para mais precisão. Em PNG, use fundo transparente ou desenho escuro em fundo branco. A geometria é monocromática.</small>
@@ -59,17 +63,18 @@
               <option value="halo">Halo traseiro · parede</option>
               <option value="neon">Canal para fita LED</option>
               <option value="relevo">Relevo sem iluminação</option>
+              <option value="jesus">Cantinho com Jesus · 195 × 175 × 95 mm</option>
             </select>
             <small class="field-help">Escolha um ponto de partida. Depois você pode ajustar qualquer medida.</small>
           </label>
-          <label>Modelo<select id="signStyle">
+          <label id="letterStyleField">Modelo<select id="signStyle">
             <option value="front">Letra-caixa frontal</option>
             <option value="halo">Iluminação halo traseira</option>
             <option value="panel">Painel luminoso</option>
             <option value="neon">Canal para neon LED</option>
             <option value="flat">Letra elevada sem LED</option>
           </select></label>
-          <div class="field-row">
+          <div class="field-row" id="letterFitFields">
             <label>Largura final (mm)<input id="signWidth" type="number" min="0.1" max="10000" step="0.1" value="900"></label>
             <label>Altura final (mm)<input id="signHeight" type="number" min="0.1" max="10000" step="0.1" value="260"></label>
           </div>
@@ -89,9 +94,20 @@
             <label>Qualidade desejada<select id="quality"><option>Equilibrada</option><option>Rápida</option><option>Detalhada</option></select></label>
           </div>
           <label>Uso<select id="usage"><option value="indoor">Interno</option><option value="outdoor">Externo / fachada</option></select></label>
-          <div class="field-row">
+          <div class="field-row" id="letterFilamentFields">
             <label>Filamento do corpo<select id="bodyFilament"><option>PLA Matte · Preto</option><option>PETG · Preto</option></select></label>
             <label>Filamento da tampa<select id="faceFilament"><option>PLA Translucent · Branco</option><option>PETG Translucent · Branco</option><option>Sem face</option></select></label>
+          </div>
+          <div id="bookFilamentFields" hidden>
+            <p class="field-help"><strong>Paleta do Cantinho com Jesus</strong> · A A1 Combo separa cada cor em uma mesa/arquivo para você conferir no Bambu Studio.</p>
+            <div class="field-row">
+              <label>Estrutura<select id="bookBodyFilament"><option>PLA Matte · Terracota</option><option>PETG · Preto</option></select></label>
+              <label>Livros e Jesus<select id="bookLightFilament"><option>PLA Basic · Bege</option><option>PLA Basic · Branco</option><option>PLA Translucent · Branco</option></select></label>
+            </div>
+            <div class="field-row">
+              <label>Placa e detalhes<select id="bookAccentFilament"><option>PLA Basic · Amarelo</option><option>PLA Matte · Preto</option><option>PLA Basic · Branco</option></select></label>
+              <label>Planta e vaso<select id="bookGreenFilament"><option>PLA Basic · Verde</option><option>PLA Matte · Preto</option></select></label>
+            </div>
           </div>
           <label>LED<select id="ledType"><option>12 V · branco 4000 K</option><option>12 V · branco 6500 K</option><option>24 V · módulos fachada</option><option>WS2812B · RGB endereçável</option><option>Sem iluminação</option></select></label>
           <label id="ledWidthField">Largura da fita LED (mm)<input id="ledWidth" type="number" min="3" max="30" step="0.5" value="10" list="ledWidths"><small class="field-help">Medidas comuns: 5, 8, 10 e 12 mm. Meça a fita real, incluindo a proteção de silicone.</small></label>

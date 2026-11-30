@@ -71,10 +71,11 @@ function readOptions() {
     }
     return Number(field.value);
   };
+  const model = $('projectType')?.value || 'letter';
   const style = $('signStyle').value;
   return {
     name: logo ? logoName : $('signText').value.trim().normalize('NFC'),
-    style, logo: Boolean(logo), font: logo ? logo.format : $('fontChoice').value,
+    model, style, logo: Boolean(logo), font: logo ? logo.format : $('fontChoice').value,
     width: lastAxis === 'height' && $('keepProportion').checked ? 0 : number('signWidth'),
     height: lastAxis === 'width' && $('keepProportion').checked ? 0 : number('signHeight'),
     depth: number('signDepth'), fit: $('fitMode').value === 'custom' ? number('clearance') : null,
@@ -82,7 +83,11 @@ function readOptions() {
     channel: style === 'neon' ? number('channelSize') : 5,
     nozzle: Number($('nozzle').value), quality: $('quality').value, led: style === 'flat' ? 'Sem iluminação' : $('ledType').value,
     usage: $('usage').value, locked: $('keepProportion').checked,
-    body: $('bodyFilament').value, face: $('faceFilament').value
+    body: $('bodyFilament').value, face: $('faceFilament').value,
+    bookBody: $('bookBodyFilament')?.value || 'PLA Matte · Terracota',
+    bookLight: $('bookLightFilament')?.value || 'PLA Basic · Bege',
+    bookAccent: $('bookAccentFilament')?.value || 'PLA Basic · Amarelo',
+    bookGreen: $('bookGreenFilament')?.value || 'PLA Basic · Verde'
   };
 }
 
@@ -106,13 +111,22 @@ function syncSize(options, ratio) {
 
 function settingsVisibility() {
   const style = $('signStyle').value;
+  const book = $('projectType')?.value === 'book-nook';
   $('channelField').hidden = style !== 'neon';
   $('clearanceField').hidden = $('fitMode').value !== 'custom';
-  $('fontChoice').disabled = Boolean(logo);
+  $('fontChoice').disabled = Boolean(logo) || book;
   $('signText').disabled = Boolean(logo);
   $('removeLogo').hidden = !(logo || logoError || logoLoading);
-  $('wireField').hidden = style === 'flat' || $('ledType').value === 'Sem iluminação';
-  $('ledWidthField').hidden = style === 'flat' || $('ledType').value === 'Sem iluminação';
+  $('logoFile').disabled = book;
+  $('signStyle').disabled = book;
+  $('letterStyleField').hidden = book;
+  $('fitMode').closest('label').hidden = book;
+  $('joinMode').closest('label').hidden = book;
+  $('fontChoice').closest('label').hidden = book;
+  $('letterFilamentFields').hidden = book;
+  $('bookFilamentFields').hidden = !book;
+  $('wireField').hidden = (style === 'flat' || $('ledType').value === 'Sem iluminação') && !book;
+  $('ledWidthField').hidden = (style === 'flat' || $('ledType').value === 'Sem iluminação') && !book;
 }
 
 const presetValues = {
@@ -120,13 +134,14 @@ const presetValues = {
   painel: { style: 'panel', usage: 'indoor', body: 'PETG · Preto', face: 'PETG Translucent · Branco', led: '12 V · branco 4000 K', depth: 32, ledWidth: 10, join: 'straight' },
   halo: { style: 'halo', usage: 'outdoor', body: 'PETG · Preto', face: 'PETG Translucent · Branco', led: '12 V · branco 4000 K', depth: 48, ledWidth: 10, join: 'straight' },
   neon: { style: 'neon', usage: 'indoor', body: 'PLA Matte · Preto', face: 'Sem face', led: '12 V · branco 4000 K', depth: 24, ledWidth: 8, channel: 8, join: 'straight' },
-  relevo: { style: 'flat', usage: 'indoor', body: 'PLA Matte · Preto', face: 'Sem face', led: 'Sem iluminação', depth: 8, ledWidth: 0, join: 'straight' }
+  relevo: { style: 'flat', usage: 'indoor', body: 'PLA Matte · Preto', face: 'Sem face', led: 'Sem iluminação', depth: 8, ledWidth: 0, join: 'straight' },
+  jesus: { model: 'book-nook', text: 'JESUS', width: 195, height: 175, depth: 95, usage: 'indoor', body: 'PLA Matte · Terracota', face: 'PLA Basic · Bege', led: 'Sem iluminação', ledWidth: 10, join: 'straight', bookBody: 'PLA Matte · Terracota', bookLight: 'PLA Basic · Bege', bookAccent: 'PLA Basic · Amarelo', bookGreen: 'PLA Basic · Verde' }
 };
 
 function applyPreset(name) {
   const preset = presetValues[name];
   if (!preset) return;
-  const fieldIds = { style: 'signStyle', usage: 'usage', body: 'bodyFilament', face: 'faceFilament', led: 'ledType', depth: 'signDepth', ledWidth: 'ledWidth', join: 'joinMode', channel: 'channelSize' };
+  const fieldIds = { model: 'projectType', text: 'signText', width: 'signWidth', height: 'signHeight', style: 'signStyle', usage: 'usage', body: 'bodyFilament', face: 'faceFilament', led: 'ledType', depth: 'signDepth', ledWidth: 'ledWidth', join: 'joinMode', channel: 'channelSize', bookBody: 'bookBodyFilament', bookLight: 'bookLightFilament', bookAccent: 'bookAccentFilament', bookGreen: 'bookGreenFilament' };
   for (const [field, value] of Object.entries(preset)) {
     const id = fieldIds[field];
     const element = $(id);
@@ -146,7 +161,12 @@ function renderLayerLegend(pieces) {
     face: ['Tampa / difusor', 'Filamento translúcido selecionado'],
     'tampa-traseira': ['Tampa traseira', 'Filamento selecionado'],
     relevo: ['Relevo sem LED', 'Filamento do corpo'],
-    emenda: ['Emendas', 'Filamento do corpo']
+    emenda: ['Emendas', 'Filamento do corpo'],
+    'book-body': ['Estrutura e cadeira', 'Filamento estrutural'],
+    'book-light': ['Livros e Jesus', 'Filamento claro'],
+    'book-accent': ['Detalhes e placa', 'Filamento de destaque'],
+    'book-green': ['Planta e vaso', 'Filamento verde'],
+    'book-diffuser': ['Difusor LED', 'Filamento translúcido']
   };
   for (const piece of pieces) counts.set(piece.role, (counts.get(piece.role) || 0) + 1);
   const list = $('layerList');
@@ -181,6 +201,29 @@ function drawPreview(options, segments, input) {
   }));
 }
 
+function drawBookPreview(options, segments) {
+  const svg = $('previewLetter');
+  svg.setAttribute('viewBox', `-4 -4 ${options.width + 8} ${options.height + 8}`);
+  svg.replaceChildren();
+  const colors = { body: '#A94E2B', light: '#E8D1B2', accent: '#E3B23C', green: '#4A7A52' };
+  if (segments?.length) {
+    for (const segment of segments) {
+      const label = segment.label.toLowerCase();
+      const fill = label.includes('livro') || label.includes('jesus') ? (label.includes('cabeçalho') || label.includes('bíblia') ? colors.accent : colors.light)
+        : label.includes('planta') || label.includes('vaso') ? colors.green : colors.body;
+      svg.append(svgTag('path', { d: signedPath(segment.outline, (x,y) => [x, options.height-y]), fill, 'fill-opacity': label.includes('difusor') ? .5 : .95, 'fill-rule': 'evenodd', stroke: '#5A3025', 'stroke-width': .7, 'vector-effect': 'non-scaling-stroke' }));
+    }
+    return;
+  }
+  svg.append(svgTag('rect', { x: 0, y: options.height - 16, width: options.width, height: 16, rx: 6, fill: colors.body }));
+  svg.append(svgTag('rect', { x: options.width * .08, y: 18, width: options.width * .52, height: options.height - 34, rx: 3, fill: colors.body }));
+  svg.append(svgTag('rect', { x: options.width * .12, y: 25, width: options.width * .44, height: 4, fill: colors.accent }));
+  svg.append(svgTag('circle', { cx: options.width * .77, cy: options.height * .58, r: 12, fill: colors.light }));
+  const title = svgTag('text', { x: options.width * .33, y: options.height * .12, 'text-anchor': 'middle', fill: colors.accent, 'font-size': Math.max(5, options.width * .035), 'font-family': 'Manrope, sans-serif', 'font-weight': '800' });
+  title.append('JESUS');
+  svg.append(title);
+}
+
 function renderPlan(value) {
   plan = value;
   dirtyPlan = false;
@@ -191,7 +234,11 @@ function renderPlan(value) {
   $('massMetric').textContent = `~${formatter.format(Math.round(pieces.reduce((sum,p) => sum+p.mass,0)))} g`;
   $('divisionSummary').textContent = `${value.plates.length} ${value.plates.length === 1 ? 'mesa' : 'mesas'}`;
   renderLayerLegend(pieces);
-  drawPreview(value.options, value.segments);
+  $('layerLegend').querySelector('small').textContent = value.options.model === 'book-nook'
+    ? 'O pacote separa estrutura, livros e Jesus, detalhes, planta e difusor LED por função.'
+    : 'O pacote separa corpo, tampa/difusor, relevo e emendas para facilitar a montagem.';
+  if (value.options.model === 'book-nook') drawBookPreview(value.options, value.segments);
+  else drawPreview(value.options, value.segments);
   $('plateMap').replaceChildren();
   for (const plate of value.plates) {
     const card = document.createElement('details');
@@ -258,10 +305,15 @@ function showFiles(payload) {
   });
   const zip = files.get(payload.zip.name).file;
   $('shareFiles').hidden = !navigator.share || !navigator.canShare?.({ files: [zip] });
-  const faceMaterial = plan.options.style === 'flat' || plan.options.face === 'Sem face'
-    ? 'sem tampa translúcida'
-    : `tampa/face ${plan.options.face}`;
-  $('generatedSummary').textContent = `${plan.options.name} · ${plan.plates.length} ${plan.plates.length === 1 ? 'mesa' : 'mesas'}. Corpo: ${plan.options.body}; ${faceMaterial}. Abra os 3MF no Bambu Studio, confirme os filamentos e fatie.`;
+  const summary = plan.options.model === 'book-nook'
+    ? `${plan.options.name} · ${plan.plates.length} ${plan.plates.length === 1 ? 'mesa' : 'mesas'}. Estrutura, livros/Jesus, detalhes e planta separados por filamento.`
+    : (() => {
+      const faceMaterial = plan.options.style === 'flat' || plan.options.face === 'Sem face'
+        ? 'sem tampa translúcida'
+        : `tampa/face ${plan.options.face}`;
+      return `${plan.options.name} · ${plan.plates.length} ${plan.plates.length === 1 ? 'mesa' : 'mesas'}. Corpo: ${plan.options.body}; ${faceMaterial}.`;
+    })();
+  $('generatedSummary').textContent = `${summary} Abra os 3MF no Bambu Studio, confirme os filamentos e fatie.`;
   $('generateResult').hidden = false;
   $('generateResult').focus({ preventScroll: true });
   $('generateResult').scrollIntoView({ block: 'start' });
@@ -324,7 +376,7 @@ async function calculate(exportFiles = false) {
     settingsVisibility();
     const o = readOptions();
     if (!o.name) throw new Error('Digite o texto do letreiro ou escolha um logo SVG.');
-    const key = logo ? `logo:${logoSequence}` : `${o.font}:${o.name}`;
+    const key = logo ? `logo:${logoSequence}` : `${o.model}:${o.font}:${o.name}`;
     if (sourceKey !== key) {
       const input = logo || textOutlines(await getFont(o.font), o.name, o.font === 'Barlow Semi Condensed' ? 18 : 35);
       if (revision !== sequence) return;
@@ -332,15 +384,16 @@ async function calculate(exportFiles = false) {
       sourceKey = key;
     }
     const b = sourceBounds(source);
-    syncSize(o, b.w / b.h);
-    drawPreview(o, null, source);
+    syncSize(o, o.model === 'book-nook' ? 195 / 175 : b.w / b.h);
+    if (o.model === 'book-nook') drawBookPreview(o);
+    else drawPreview(o, null, source);
     $('minimumHeight').textContent = 'Calculando o tamanho mínimo…';
     const minDepth = designRules(o).minDepth;
     if (o.depth < minDepth) throw new Error(`Aumente a profundidade para pelo menos ${minDepth} mm.`);
     connectWorker();
     activeRequest = { id: ++requestCounter, sequence: revision, exportFiles };
     worker.postMessage({ input: source, options: o, exportFiles, request: activeRequest.id,
-      minimumKey: JSON.stringify([sourceKey, o.style, o.nozzle, o.usage, o.fit, o.face, o.body, o.led, o.ledWidth, o.wire, o.channel]) });
+      minimumKey: JSON.stringify([sourceKey, o.model, o.style, o.nozzle, o.usage, o.fit, o.face, o.body, o.led, o.ledWidth, o.wire, o.channel, o.width, o.height, o.depth]) });
     status(exportFiles ? 'Validando contornos e criando as peças…' : 'Calculando as mesas…');
   } catch (error) {
     if (revision !== sequence) return;
@@ -384,6 +437,10 @@ form.addEventListener('input', ({ target }) => {
   if (target.id !== 'logoFile' && target.id !== 'presetChoice') changed(target.id);
 });
 $('presetChoice').addEventListener('change', ({ target }) => applyPreset(target.value));
+$('projectType')?.addEventListener('change', ({ target }) => {
+  if (target.value === 'book-nook') applyPreset('jesus');
+  else { settingsVisibility(); changed('projectType'); }
+});
 form.addEventListener('submit', event => {
   event.preventDefault();
   if (busy || logoLoading) return;
@@ -449,7 +506,8 @@ function resize(width, height) {
   if (!dimensions || !source) return;
   const options = readOptions();
   syncSize(options, dimensions.ratio);
-  drawPreview(options, null, source);
+  if (options.model === 'book-nook') drawBookPreview(options);
+  else drawPreview(options, null, source);
 }
 $('sizeSlider').addEventListener('input', event => resize(Number(event.target.value), dimensions?.height || 40));
 

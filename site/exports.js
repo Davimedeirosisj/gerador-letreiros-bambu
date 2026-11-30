@@ -78,11 +78,12 @@ export function guideSvg(plan) {
 function manifestFor(plan) {
   const { options: o, rules, segments, plates, holes, warnings } = plan;
   return {
-    versao: 2, texto: o.name, estilo: o.style,
+    versao: 3, modelo: o.model || 'letreiro', texto: o.name, estilo: o.style,
     dimensoes_mm: { largura: o.width, altura: o.height, profundidade: o.depth },
     proporcao_travada: o.locked, fonte: o.font,
     impressora: 'Bambu Lab A1 Combo', area_planejada_mm: BED, bico_mm: o.nozzle, qualidade: o.quality, led: o.led,
     largura_fita_led_mm: o.ledWidth,
+    filamentos_modelo: o.bookMaterials || null,
     uso: o.usage, filamento_corpo: o.body, filamento_face: o.face, regras_mm: rules, avisos: warnings,
     status: 'Malhas exportadas. Confira perfis e fatie no Bambu Studio.',
     furos_fio_mm: holes,
@@ -145,6 +146,11 @@ async function manual(plan) {
   line('Abra um 3MF por vez no Bambu Studio. Confirme a A1, bico, placa e filamento indicado na lista. Ajuste o perfil da marca do filamento. Fatie e confira a prévia de todas as camadas.');
   line(`Qualidade selecionada: ${o.quality}. Escolha o perfil equivalente ao fatiar.`);
   line('Os STL de cada mesa estão na pasta stl. A escala de importação é em milímetros.');
+  if (o.model === 'book-nook') {
+    line('Este pacote é o Cantinho com Jesus: bandeja, estante, livros, cadeira, figura, placa, vaso e planta foram separados por função e filamento.');
+    line('As peças da cadeira e da figura são encaixadas visualmente sobre a bandeja. Faça a montagem a seco antes de colar.');
+    line('A palavra no cabeçalho é uma peça elevada. Confirme a orientação da placa e faça um teste de encaixe antes do acabamento.');
+  }
   y -= 12;
   line('Montagem', bold, 14);
   line('Use o SVG em tamanho real. Meça a linha de 50 mm antes de marcar o local. Os círculos no gabarito indicam a passagem de fios quando há espaço.');
@@ -192,8 +198,10 @@ export async function makeFiles(plan, progress) {
       const z = p.role === 'face' ? depth - p.d :
         (p.role === 'emenda' ? -p.d : plan.options.style === 'panel' && p.role === 'relevo' ? depth : 0);
       const [x,y] = p.origin;
-      const assembly = p.mirror ? `translate([${[x+p.w,y,p.d].map(round).join(', ')}]) rotate([0,180,0])` :
-        `translate([${[x,y,z].map(round).join(', ')}])`;
+      const assembly = plan.options.model === 'book-nook' && p.origin3
+        ? `translate([${p.origin3.map(round).join(', ')}])`
+        : p.mirror ? `translate([${[x+p.w,y,p.d].map(round).join(', ')}]) rotate([0,180,0])`
+          : `translate([${[x,y,z].map(round).join(', ')}])`;
       scad.push(`${assembly} import("${file}");`);
     }
   }

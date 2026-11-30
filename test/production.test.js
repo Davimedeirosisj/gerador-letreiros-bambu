@@ -90,3 +90,31 @@ test('SVG com furo e demais modelos fabricam as peças esperadas', () => {
   assert.ok(build('panel').segments.some(s => s.label === 'Painel'));
   assert.ok(build('neon').plates.every(p => p.material === options.body));
 });
+
+test('Cantinho com Jesus gera componentes separados e cabe na A1', async () => {
+  const input = textOutlines(font, 'JESUS', 35);
+  const book = {
+    ...options,
+    model: 'book-nook', name: 'JESUS', width: 195, height: 175, depth: 95,
+    style: 'flat', led: 'Sem iluminação', ledWidth: 10,
+    bookBody: 'PLA Matte · Terracota', bookLight: 'PLA Basic · Bege',
+    bookAccent: 'PLA Basic · Amarelo', bookGreen: 'PLA Basic · Verde'
+  };
+  const plan = makePlan(api, input, book, true);
+  const pieces = plan.plates.flatMap(plate => plate.pieces);
+  assert.ok(plan.plates.length >= 4);
+  assert.equal(new Set(pieces.map(piece => piece.material)).size, 4);
+  assert.ok(pieces.some(piece => piece.label === 'Bandeja base'));
+  assert.ok(pieces.some(piece => piece.label === 'Jesus túnica'));
+  assert.ok(pieces.some(piece => piece.label.startsWith('Livro')));
+  assert.ok(pieces.every(piece => piece.x + piece.w <= 240 && piece.y + piece.h <= 240));
+  assert.ok(pieces.every(piece => piece.mesh.triVerts.length > 0));
+  const bundle = await makeFiles(plan, () => {});
+  const zip = unzipSync(bundle.zip.bytes);
+  const job = JSON.parse(strFromU8(zip['jesus-projeto.json']));
+  assert.equal(job.modelo, 'book-nook');
+  assert.equal(job.filamentos_modelo.length, 4);
+  assert.equal(job.mesas.length, plan.plates.length);
+  assert.ok(Object.keys(zip).some(name => name.endsWith('.3mf')));
+  assert.ok(Object.keys(zip).some(name => name.endsWith('.pdf')));
+});

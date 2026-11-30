@@ -6,6 +6,10 @@ const EPS = 0.03;
 export const materials = {
   'PLA Matte · Preto': { type: 'PLA', color: '#292929', density: 1.24, fit: 0.2 },
   'PLA Basic · Branco': { type: 'PLA', color: '#F1F1EB', density: 1.24, fit: 0.2 },
+  'PLA Matte · Terracota': { type: 'PLA', color: '#A94E2B', density: 1.24, fit: 0.2 },
+  'PLA Basic · Bege': { type: 'PLA', color: '#E8D1B2', density: 1.24, fit: 0.2 },
+  'PLA Basic · Amarelo': { type: 'PLA', color: '#E3B23C', density: 1.24, fit: 0.2 },
+  'PLA Basic · Verde': { type: 'PLA', color: '#4A7A52', density: 1.24, fit: 0.2 },
   'PETG · Preto': { type: 'PETG', color: '#252C34', density: 1.27, fit: 0.3 },
   'ASA · Preto': { type: 'ASA', color: '#292929', density: 1.07, fit: 0.3 },
   'ABS · Branco': { type: 'ABS', color: '#E8E8DD', density: 1.04, fit: 0.3 },
@@ -69,6 +73,7 @@ function sections(scope, input, width, height, style, combine) {
 }
 
 export function minimumHeight(api, input, options) {
+  if (options.model === 'book-nook') return 110;
   const rules = designRules(options);
   const scope = scopeFor(api);
   try {
@@ -224,7 +229,182 @@ function pack(pieces) {
   return plates.map(({ number, material, pieces }) => ({ number, material, pieces }));
 }
 
+function roundedRect(scope, api, width, depth, radius) {
+  const r = Math.max(1, Math.min(radius, width / 2 - 0.1, depth / 2 - 0.1));
+  const parts = [
+    scope.keep(api.CrossSection.square([width - 2 * r, depth]).translate([r, 0])),
+    scope.keep(api.CrossSection.square([width, depth - 2 * r]).translate([0, r]))
+  ];
+  for (const [x, y] of [[r, r], [width - r, r], [r, depth - r], [width - r, depth - r]]) {
+    parts.push(scope.keep(api.CrossSection.circle(r, 24).translate([x, y])));
+  }
+  return scope.keep(api.CrossSection.union(parts));
+}
+
+function bookTextSection(scope, api, input, width, height) {
+  const bounds = sourceBounds(input);
+  const scaleX = width / bounds.w;
+  const scaleY = height / bounds.h;
+  const rings = input.flatMap(item => item.rings).map(ring =>
+    ring.map(([x, y]) => [(x - bounds.x0) * scaleX, (y - bounds.y0) * scaleY])
+  );
+  return scope.keep(api.CrossSection.ofPolygons(rings, input[0]?.fillRule || 'NonZero'));
+}
+
+function bookBox(scope, api, size, position) {
+  const raw = scope.keep(api.Manifold.cube(size));
+  return scope.keep(raw.translate(position));
+}
+
+function bookCylinder(scope, api, height, radius, position, segments = 24) {
+  const raw = scope.keep(api.Manifold.cylinder(height, radius, radius, segments));
+  return scope.keep(raw.translate(position));
+}
+
+function bookSphere(scope, api, radius, position) {
+  const raw = scope.keep(api.Manifold.sphere(radius, 24));
+  return scope.keep(raw.translate(position));
+}
+
+function bookPiece(scope, api, pieces, segments, solid, label, material, role, id, warnings, assembly = null) {
+  if (!solid || solid.isEmpty()) return;
+  if (solid.status() !== 'NoError') throw new Error(`A peça “${label}” ficou inválida.`);
+  const bounds = solid.boundingBox();
+  const [x0, y0, z0] = bounds.min;
+  const [w, h, d] = bounds.max.map((value, i) => value - bounds.min[i]);
+  if (![w, h, d].every(Number.isFinite) || w > CUT_SIZE + EPS || h > CUT_SIZE + EPS || d > 256 || d <= 0) {
+    throw new Error(`A peça “${label}” excedeu a mesa de 240 mm da A1.`);
+  }
+  if (Math.min(w, h) < 0.8 || solid.volume() < 0.05) {
+    throw new Error(`A peça “${label}” ficou pequena demais para impressão segura.`);
+  }
+  const footprint = scope.keep(solid.project());
+  const origin = assembly || [x0, y0, z0];
+  const local = scope.keep(solid.translate([-x0, -y0, -z0]));
+  const mesh = local.getMesh();
+  pieces.push({ id, label, part: 1, total: 1, role, material, w, h, d,
+    outline: footprint.toPolygons(), origin: [x0, y0], origin3: origin,
+    mirror: false, mass: solid.volume() / 1000 * materials[material].density, mesh });
+  const points = footprint.toPolygons();
+  if (points.length) segments.push({ id, label, part: 1, total: 1, outline: points });
+}
+
+function makeBookNookPlan(api, input, o, withMeshes = false) {
+  const width = o.width || 195;
+  const height = o.height || 175;
+  const depth = o.depth || 95;
+  if (width < 120 || height < 110 || depth < 60) {
+    throw new Error('Para o Cantinho com Jesus, use pelo menos 120 × 110 × 60 mm.');
+  }
+  if (width > CUT_SIZE || depth > CUT_SIZE) {
+    throw new Error('A bandeja do Cantinho com Jesus precisa caber em uma mesa de 240 × 240 mm. Reduza a largura ou a profundidade.');
+  }
+  const scope = scopeFor(api);
+  try {
+    const warnings = new Set();
+    const pieces = [], segments = [], holes = [];
+    const body = o.bookBody || 'PLA Matte · Terracota';
+    const light = o.bookLight || 'PLA Basic · Bege';
+    const accent = o.bookAccent || 'PLA Basic · Amarelo';
+    const green = o.bookGreen || 'PLA Basic · Verde';
+    const id = { value: 0 };
+    const next = () => ++id.value;
+    const box = (size, pos) => bookBox(scope, api, size, pos);
+    const add = (solid, label, material, role, assembly) => bookPiece(scope, api, pieces, segments, solid, label, material, role, next(), warnings, assembly);
+
+    const baseShape = roundedRect(scope, api, width, depth, 10);
+    let base = scope.keep(baseShape.extrude(8));
+    if (o.led !== 'Sem iluminação') {
+      const holeRaw = scope.keep(api.Manifold.cylinder(24, Math.max(0.8, o.wire / 2), Math.max(0.8, o.wire / 2), 24));
+      const hole = scope.keep(holeRaw.rotate([90, 0, 0]).translate([width * 0.52, depth + 8, 4]));
+      base = scope.keep(base.subtract(hole));
+      if ((o.ledWidth || 10) > 10) warnings.add(`A fita LED de ${o.ledWidth} mm é mais larga que o canal recomendado de 10 mm; confira o encaixe antes de imprimir.`);
+      if (!/Translucent|Translúcido/i.test(o.bookLight || '')) warnings.add('Para o difusor traseiro, prefira PLA Translucent · Branco; a geração continua liberada para teste com o filamento claro escolhido.');
+      holes.push({ id: 1, label: 'passagem de fio', x: width * 0.52, y: depth - 4, radius: Math.max(0.8, o.wire / 2) });
+    }
+    add(base, 'Bandeja base', body, 'book-body');
+
+    const shelfX = width * 0.08;
+    const shelfW = width * 0.52;
+    const shelfY = depth * 0.22;
+    const shelfD = Math.min(42, depth * 0.46);
+    const backZ = 8;
+    const backH = height - 18;
+    let back;
+    if (o.led !== 'Sem iluminação') {
+      const frame = box([shelfW, 6, backH], [shelfX, shelfY + shelfD - 6, backZ]);
+      const window = box([shelfW * 0.62, 8, Math.min(48, backH * 0.42)], [shelfX + shelfW * 0.19, shelfY + shelfD - 7, backZ + backH * 0.42]);
+      back = scope.keep(frame.subtract(window));
+      const diffuser = box([shelfW * 0.62 - 1, 2, Math.min(48, backH * 0.42) - 1], [shelfX + shelfW * 0.19 + 0.5, shelfY + shelfD - 2, backZ + backH * 0.42 + 0.5]);
+      add(diffuser, 'Difusor LED traseiro', light, 'book-diffuser');
+    } else {
+      back = box([shelfW, 6, backH], [shelfX, shelfY + shelfD - 6, backZ]);
+    }
+    add(back, 'Fundo da estante', body, 'book-body');
+    add(box([6, shelfD, backH], [shelfX, shelfY, backZ]), 'Lateral esquerda', body, 'book-body');
+    add(box([6, shelfD, backH], [shelfX + shelfW - 6, shelfY, backZ]), 'Lateral direita', body, 'book-body');
+    const shelfLevels = [28, 58, 88, 118];
+    shelfLevels.forEach((z, index) => add(box([shelfW - 12, shelfD - 2, 4], [shelfX + 6, shelfY + 1, z]), `Prateleira ${index + 1}`, body, 'book-body'));
+    add(box([shelfW + 10, shelfD + 8, 10], [shelfX - 5, shelfY - 4, height - 18]), 'Cabeçalho Jesus', body, 'book-body');
+
+    const bookRows = [
+      { z: 32, items: [[10, 18], [9, 21], [11, 17], [8, 22], [12, 18], [9, 20]] },
+      { z: 62, items: [[12, 19], [8, 22], [10, 20], [9, 18], [11, 21]] },
+      { z: 92, items: [[9, 21], [12, 18], [8, 23], [10, 19], [11, 20]] },
+      { z: 122, items: [[11, 20], [9, 18], [12, 22], [8, 19], [10, 21]] }
+    ];
+    bookRows.forEach((row, rowIndex) => {
+      let cursor = shelfX + 9;
+      row.items.forEach(([bookW, bookH], bookIndex) => {
+        const material = (rowIndex + bookIndex) % 4 === 0 ? accent : light;
+        const book = box([bookW, shelfD * 0.62, bookH], [cursor, shelfY + 4, row.z]);
+        add(book, `Livro ${rowIndex + 1}.${bookIndex + 1}`, material, material === accent ? 'book-accent' : 'book-light');
+        cursor += bookW + 1.2;
+      });
+    });
+
+    const labelWidth = shelfW * 0.58;
+    const labelSection = bookTextSection(scope, api, input, labelWidth, 7);
+    // Use a solid plaque with recessed lettering instead of floating raised glyphs.
+    // This keeps the word legible while avoiding unsupported islands in Bambu Studio.
+    let labelText = scope.keep(labelSection.extrude(0.9));
+    labelText = scope.keep(labelText.rotate([90, 0, 0]).translate([shelfX + shelfW * 0.21, shelfY - 5.6, height - 15.5]));
+    let label = box([labelWidth, 5, 10], [shelfX + shelfW * 0.21, shelfY - 6, height - 17]);
+    label = scope.keep(label.subtract(labelText));
+    add(label, o.name || 'Jesus', accent, 'book-accent');
+
+    const chairX = width * 0.66;
+    const chairY = depth * 0.36;
+    add(box([34, 28, 5], [chairX, chairY, 17]), 'Cadeira assento', body, 'book-body');
+    add(box([5, 28, 32], [chairX + 29, chairY, 20]), 'Cadeira encosto', body, 'book-body');
+    add(box([4, 24, 4], [chairX - 3, chairY + 1, 29]), 'Cadeira braço esquerdo', body, 'book-body');
+    add(box([4, 24, 4], [chairX + 33, chairY + 1, 29]), 'Cadeira braço direito', body, 'book-body');
+    add(box([43, 5, 3], [chairX - 5, chairY + 9, 10]), 'Cadeira balanço frontal', body, 'book-body');
+    add(box([43, 5, 3], [chairX - 5, chairY + 9, 7]), 'Cadeira balanço traseiro', body, 'book-body');
+
+    const figureX = chairX + 15;
+    const figureY = chairY + 11;
+    add(bookCylinder(scope, api, 35, 12, [figureX, figureY, 22], 24), 'Jesus túnica', light, 'book-light');
+    add(bookSphere(scope, api, 9, [figureX, figureY, 64]), 'Jesus cabeça', light, 'book-light');
+    add(bookSphere(scope, api, 9.6, [figureX, figureY, 66]), 'Jesus cabelo', body, 'book-body');
+    add(bookBox(scope, api, [8, 6, 5], [figureX - 12, figureY - 1, 44]), 'Jesus braço esquerdo', light, 'book-light');
+    add(bookBox(scope, api, [8, 6, 5], [figureX + 4, figureY - 1, 44]), 'Jesus braço direito', light, 'book-light');
+    add(bookBox(scope, api, [14, 4, 3], [figureX - 7, figureY - 3, 49]), 'Jesus Bíblia', accent, 'book-accent');
+    add(bookBox(scope, api, [8, 8, 4], [width * 0.52, depth * 0.14, 14]), 'Vaso', green, 'book-green');
+    add(bookCylinder(scope, api, 14, 3, [width * 0.52 + 4, depth * 0.14 + 4, 18], 16), 'Planta', green, 'book-green');
+
+    pieces.forEach((piece, index) => { piece.key = String(index + 1).padStart(3, '0'); });
+    const plates = pack(pieces);
+    if (new Set(pieces.map(piece => piece.material)).size > 4) warnings.add('O projeto usa mais de quatro filamentos e foi separado em mesas por material. A A1 Combo trabalha com até quatro cores no AMS Lite.');
+    warnings.add('Peça autoral inspirada na referência enviada. Faça uma amostra para validar encaixes e a posição do LED.');
+    return { options: { ...o, width, height, depth, model: 'book-nook', bookMaterials: [body, light, accent, green] }, rules: { model: 'book-nook' }, warnings: [...warnings], segments, holes, plates };
+  } finally {
+    scope.dispose();
+  }
+}
+
 export function makePlan(api, input, o, withMeshes = false) {
+  if (o.model === 'book-nook') return makeBookNookPlan(api, input, o, withMeshes);
   const r = designRules(o);
   if (o.depth < r.minDepth) throw new Error(`Use profundidade de pelo menos ${r.minDepth} mm para este modelo.`);
   if (o.width > 10000 || o.height > 10000 || Math.ceil(o.width / CUT_SIZE) * Math.ceil(o.height / CUT_SIZE) > 180) {
