@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite site --base ./",
-    "build": "vite build site --base ./ --outDir ../dist --emptyOutDir",
+    "build": "vite build site --base ./ --outDir dist --emptyOutDir",
     "test": "node --test test/production.test.js",
     "fatiar": "node scripts/fatiar.mjs"
   },
