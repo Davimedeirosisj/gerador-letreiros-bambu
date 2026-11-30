@@ -118,6 +118,7 @@ async function manual(plan) {
     page.drawRectangle({ x: margin, y: height-59, width: 27, height: 3, color: teal });
     page.drawText(title, { x: margin, y: height-86, size: 21, font: bold, color: dark });
     page.drawText(`PalavraLume  /  ${pdf.getPageCount()}`, { x: margin, y: 24, size: 9, font: regular, color: teal });
+    page.drawText('palavralume@gmail.com  |  Instagram: @palavralume3d', { x: margin, y: 12, size: 8, font: regular, color: dark });
     y = height - 115;
   }
   function line(s, font = regular, size = 11) {

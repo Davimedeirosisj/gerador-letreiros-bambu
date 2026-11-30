@@ -2,6 +2,8 @@
 
 A direção A / Sinal foi aprovada pelo usuário. Esta seção substitui a identidade inicial abaixo, mantida como histórico.
 
+Contatos informados pelo usuário: **palavralume@gmail.com** e Instagram **[@palavralume3d](https://www.instagram.com/palavralume3d/)**. Usar esses contatos no site, materiais de apresentação e rodapé dos posts. Preservar o símbolo sem texto adicional no avatar e nas capas dos destaques.
+
 - Slogan: **Dê forma ao que ilumina.**
 - Verde profundo: `#163C36` / RGB 22, 60, 54.
 - Cítrico: `#D9F268` / RGB 217, 242, 104.

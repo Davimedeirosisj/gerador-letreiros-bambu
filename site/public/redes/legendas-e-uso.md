@@ -4,7 +4,14 @@ Identidade aprovada: Sinal. Verde #163C36, cítrico #D9F268 e papel #F4F3EB. Log
 
 ## Perfil
 
-Use perfil/perfil-principal.png como foto do Instagram, Facebook e WhatsApp Business. O símbolo está centralizado para recorte circular. A versão alternativa usa fundo claro. Nome de exibição sugerido: PalavraLume | Fé, Letras e Luz. Não foi criado nem verificado nenhum @ de rede social.
+Use perfil/perfil-principal.png como foto do Instagram, Facebook e WhatsApp Business. O símbolo está centralizado para recorte circular. A versão alternativa usa fundo claro. Nome de exibição sugerido: PalavraLume | Fé, Letras e Luz.
+
+Contatos fornecidos pelo responsável pela marca:
+
+- Instagram: **@palavralume3d** — https://www.instagram.com/palavralume3d/
+- E-mail: **palavralume@gmail.com** — mailto:palavralume@gmail.com
+
+Os três posts incluem esses contatos no rodapé. O avatar e as capas mantêm apenas o símbolo/ícones para leitura no recorte circular.
 
 Bio sugerida:
 
@@ -13,7 +20,9 @@ Artigos cristãos e letreiros personalizados.
 Dê forma ao que ilumina.
 Fale com a gente por mensagem ↓
 
-Inclua o endereço de atendimento ou do site apenas depois de configurar o destino no próprio perfil.
+Link sugerido para a bio: https://davimedeirosisj.github.io/gerador-letreiros-bambu/
+
+Configure também o botão de contato do perfil com palavralume@gmail.com, se essa opção estiver disponível na sua conta. Os contatos foram informados pelo usuário; não foi testado o recebimento de e-mails.
 
 ## Post 1 — apresentação
 

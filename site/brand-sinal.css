@@ -20,6 +20,9 @@ input[type=range],.proportion-toggle input{accent-color:var(--brand-green)}
 .measure,.touch-hint{color:var(--brand-paper)}
 .section-heading>p,.preview-top,.preview-bed,.metrics-grid span,.division-heading small,.footer,.layer-legend>small{color:var(--muted)}
 .footer a{text-decoration:underline;text-underline-offset:4px}
+.footer{flex-wrap:wrap;gap:12px 24px}
+.footer-contact{display:flex;flex-wrap:wrap;gap:8px 24px;width:100%;font:500 14px Manrope,system-ui,sans-serif;text-transform:none}
+.footer-contact a{display:inline-flex;align-items:center;min-height:44px;overflow-wrap:anywhere}
 .control-panel,.preview-panel{border:0}
 .easy-language,.proportion-toggle,.division-panel,.layer-legend{border:0}
 .division-panel{padding:13px 0}.layer-legend{background:var(--brand-paper)}
