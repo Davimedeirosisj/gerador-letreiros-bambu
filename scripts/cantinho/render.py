@@ -41,6 +41,11 @@ scene.render.image_settings.file_format='PNG';scene.render.film_transparent=Fals
 def render(name,p,target,ortho):
     camera.location=p;aim(camera,target);camera_data.ortho_scale=ortho;scene.render.filepath=str(folder/name);bpy.ops.render.render(write_still=True)
 camera.location=(.27,-.39,.235);aim(camera,(.095,.042,.084));camera_data.ortho_scale=.24
+if '--face' in args:
+    scene.render.resolution_x=1500;scene.render.resolution_y=1500
+    render('rosto-real-detalhe.png',(.179,-.22,.119),(.151,.033,.101),.052)
+    render('rosto-real-perfil.png',(.31,-.18,.125),(.151,.036,.102),.058)
+    sys.exit(0)
 bpy.ops.wm.save_as_mainfile(filepath=str(folder/'cantinho-com-jesus-editavel.blend'))
 render('montagem-real-frente.png',(.27,-.39,.235),(.095,.042,.084),.24)
 if '--single' in args:sys.exit(0)
