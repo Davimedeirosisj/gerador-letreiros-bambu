@@ -9,6 +9,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.lib.pagesizes import A4
 
 folder=Path(sys.argv[1]);p=json.loads((folder/'projeto.json').read_text(encoding='utf-8'))
+edition='V3 / SolidCraft' if str(p.get('version','')).startswith('3') else 'V2'
 reports=[]
 for plate in p['plates']:
     file=folder/f"relatorio-fatiamento-mesa-{plate['number']:02d}.json"
@@ -27,7 +28,12 @@ styles.add(ParagraphStyle('Small',fontName='Arial',fontSize=8,leading=11,textCol
 styles.add(ParagraphStyle('TitleBig',fontName='Arial-Bold',fontSize=30,leading=35,textColor=dark,spaceAfter=15))
 styles.add(ParagraphStyle('TH',parent=styles['Small'],textColor=colors.white,fontName='Arial-Bold'))
 E=lambda s:html.escape(str(s))
-def para(s,style='Normal'):return Paragraph(s,styles[style])
+def para(s,style='Normal'):
+    if edition.startswith('V3'):
+        s=s.replace('parâmetro fit no código-fonte','parâmetro folga no SolidCraft')
+        if s.startswith('cantinho-com-jesus-editavel.blend:'):
+            s='Cantinho-com-Jesus-SolidCraft.sc: montagem editável no SolidCraft. CAD: estruturas nativas e STEP. cantinho-solidcraft-reproduzir.json: receita para reconstruir o projeto. projeto.json: dimensões, encaixes, nomes, cores e posições.'
+    return Paragraph(s,styles[style])
 def image(file,w,h):
     img=Image(str(folder/file));s=min(w/img.imageWidth,h/img.imageHeight);img.drawWidth=img.imageWidth*s;img.drawHeight=img.imageHeight*s;return img
 def table(rows,widths,padding=6):
@@ -56,7 +62,7 @@ class PlateMap(Flowable):
             c.setFillColor(colors.white);c.roundRect(tx-13,ty-6,26,12,3,fill=1,stroke=0);c.setFillColor(dark);c.setFont('Arial-Bold',8);c.drawCentredString(tx,ty-2.5,id)
         if len(self.plate['colors'])>1:
             c.setStrokeColor(gold);c.setFillColor(colors.HexColor('#f5e2ab'));c.rect(190*s,190*s,25*s,25*s,fill=1);c.setFillColor(dark);c.setFont('Arial',7);c.drawCentredString(202.5*s,202*s,'PURGA')
-story=[para('PalavraLume','Heading2'),para('Cantinho<br/>com Jesus','TitleBig'),para('Guia de impressão e montagem - edição de produção V2'),Spacer(1,12),image('montagem-real-frente.png',490,480),Spacer(1,10),para('195 × 175 × 95 mm | 66 livros | Bambu Lab A1 Combo','Heading2'),para('A imagem acima foi renderizada a partir das malhas deste pacote. Encaixes, acabamento e leitura dos nomes ainda precisam de uma amostra física.','Small'),PageBreak()]
+story=[para('PalavraLume','Heading2'),para('Cantinho<br/>com Jesus','TitleBig'),para('Guia de impressão e montagem - edição de produção '+edition),Spacer(1,12),image('montagem-real-frente.png',490,480),Spacer(1,10),para('195 × 175 × 95 mm | 66 livros | Bambu Lab A1 Combo','Heading2'),para('A imagem acima foi renderizada a partir das malhas deste pacote. Encaixes, acabamento e leitura dos nomes ainda precisam de uma amostra física.','Small'),PageBreak()]
 story += [para('Comece pelas amostras','Heading1'),para('1. Confirme o bico instalado. Use 0,4 mm para as estruturas e 0,2 mm para livros, rosto e mãos. O perfil do arquivo precisa corresponder ao bico físico.'),Spacer(1,9),para('2. Imprima primeiro a mesa 9: T01 é a régua de folgas e T02 é o pino de teste. Da esquerda para a direita, os furos têm 3,3 / 3,4 / 3,5 / 3,6 mm. O projeto usa pino de 3 mm e furo de 3,5 mm (folga de 0,25 mm por lado).'),Spacer(1,9),para('3. Imprima a mesa 10 para conferir nomes curtos, acentos e títulos longos. Os módulos incluem Gênesis, Êxodo, Deuteronômio, Jó e 1/2 Tessalonicenses. Confira a leitura com a peça na mão, não somente na tela.'),Spacer(1,9),para('4. Se os encaixes exigirem força ou ficarem soltos, ajuste o parâmetro fit no código-fonte e regenere o projeto. Não diminua o conjunto no fatiador: isso também reduz letras, pinos e folgas.'),Spacer(1,9),para('5. Só depois produza as mesas 1 a 8. Mantenha os IDs nas bandejas até concluir a montagem.'),Spacer(1,16),para('Materiais e carregamento','Heading2'),table([['Filamento PLA','Aplicação'],['Terracota','Bandeja, tampa, estante e cadeira'],['Bege','Livros, túnica, páginas e placa'],['Amarelo','Lombadas destacadas, faixa e cruz'],['Marrom','Nomes dos livros, cabelo, barba, Bíblia e sandálias'],['Tom de pele','Rosto, mãos e pés'],['Verde','Vaso e folhagem']],[120,390]),Spacer(1,10),para('As seis cores são utilizadas em rodadas diferentes; cada mesa exige no máximo quatro cores. Confira a ordem dos slots indicada na página da mesa. A cor amarela dos livros é uma camada de lombada, reduzindo as trocas de filamento.'),PageBreak()]
 story += [para('Montagem passo a passo','Heading1'),image('montagem-explodida-real.png',500,265),Spacer(1,7)]
 steps=[
@@ -67,6 +73,8 @@ steps=[
 ('5 - Vaso e finalização','O pino de V01 entra no furo frontal esquerdo de B01. V02 encaixa no fundo do vaso. Use pequenas quantidades de adesivo adequado a PLA somente após confirmar todos os encaixes e a posição das peças.')]
 for title,body in steps:story += [KeepTogether([para(title,'Heading2'),para(body),Spacer(1,7)])]
 story += [PageBreak(),para('Arquivos e verificações','Heading1'),para('3mf-a1-fatiado: projetos com perfil A1, cores atribuídas, orientação e fatiamento. Antes de enviar à impressora, confira bico, filamentos, placa e suportes.'),Spacer(1,8),para('3mf-geometria: cópia das malhas organizadas por mesa para refatiar. stl: uma malha completa por conjunto e arquivos separados por cor. STL não armazena cores. Preserve a posição relativa dos arquivos por cor; abra juntos como partes do mesmo objeto.'),Spacer(1,8),para('cantinho-com-jesus-editavel.blend: montagem editável, com coleção por ID e materiais. fontes-editaveis: gerador paramétrico e dependências declaradas. projeto.json: dimensões, encaixes, nomes, cores e posições.'),Spacer(1,8),para('Validação digital: malhas fechadas e orientadas, 66 nomes únicos, limites das mesas, colisões entre peças e perfil/cores do G-code. Validação física: pendente. Esta versão decorativa não contém LED, fonte ou instalação elétrica.'),Spacer(1,12),para('Resumo do fatiamento','Heading2')]
+if edition.startswith('V3'):
+    story.insert(len(story)-2,para('SolidCraft: abra Cantinho-com-Jesus-SolidCraft.sc. As sete estruturas em CAD/Estruturas-parametricas.sc são corpos nativos editáveis e também estão em STEP. Livros e figura conservam as malhas revisadas. Altere o parâmetro escala para redimensionamento proporcional; a folga dos furos é controlada por folga.','Small'))
 rows=[['Mesa','Grupo','Bico','Estimativa','Filamento total']]
 for plate in p['plates']:
     r=report.get(plate['number'],{});seconds=r.get('tempo_segundos',0) or 0;grams=sum(f.get('total_used_g',0) for f in r.get('filamentos',[]) or [])
@@ -88,6 +96,6 @@ story += [PageBreak(),para('Livros e ordem de montagem','Heading1'),para('66 liv
 story.append(table([['Nº','Livro','Prateleira','Módulo']]+[[b['numero'],b['nome'],b['prateleira'],b['modulo']] for b in p['books']],[35,280,100,95],4))
 def footer(c,doc):
     c.setStrokeColor(gold);c.setLineWidth(.5);c.line(42,35,553,35);c.setFont('Arial',8);c.setFillColor(dark);c.drawString(42,23,'PalavraLume | palavralume@gmail.com | @palavralume3d');c.drawRightString(553,23,str(doc.page))
-doc=SimpleDocTemplate(str(folder/'manual-de-impressao-e-montagem.pdf'),pagesize=A4,rightMargin=42,leftMargin=42,topMargin=38,bottomMargin=45,title='PalavraLume - Cantinho com Jesus V2',author='PalavraLume')
+doc=SimpleDocTemplate(str(folder/'manual-de-impressao-e-montagem.pdf'),pagesize=A4,rightMargin=42,leftMargin=42,topMargin=38,bottomMargin=45,title='PalavraLume - Cantinho com Jesus '+edition,author='PalavraLume')
 doc.build(story,onFirstPage=footer,onLaterPages=footer)
 print('PDF gravado:',folder/'manual-de-impressao-e-montagem.pdf')

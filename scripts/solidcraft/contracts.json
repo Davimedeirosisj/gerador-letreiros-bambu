@@ -1,0 +1,10 @@
+[
+  {"name":"skill_reference","arguments":{"skill":"solidcraft-modeling","file":"SKILL.md"}},
+  {"name":"inspect_design","arguments":{"measure":false,"sketches":false}},
+  {"name":"describe_command","arguments":{"id":"solid.combine"}},
+  {"name":"describe_command","arguments":{"id":"file.insert_mesh"}},
+  {"name":"find_commands","arguments":{"query":"rounded rectangle","limit":3,"detail":true}},
+  {"name":"find_commands","arguments":{"query":"polyline sketch","limit":2,"detail":true}},
+  {"name":"find_commands","arguments":{"query":"scale bodies","limit":2,"detail":true}},
+  {"name":"describe_command","arguments":{"id":"body.print_face"}}
+]

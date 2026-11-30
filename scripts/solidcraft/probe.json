@@ -1,0 +1,8 @@
+[
+  {"name":"inspect_design","arguments":{"measure":false,"sketches":false}},
+  {"name":"find_commands","arguments":{"query":"import mesh file","limit":6,"detail":true}},
+  {"name":"find_commands","arguments":{"query":"text sketch","limit":3,"detail":true}},
+  {"name":"find_commands","arguments":{"query":"file export","limit":2,"detail":true}},
+  {"name":"find_commands","arguments":{"query":"appearance assign color","limit":2,"detail":true}},
+  {"name":"find_commands","arguments":{"query":"body transform move","limit":3,"detail":true}}
+]
