@@ -35,7 +35,7 @@ jobs:
       - name: Empacotar site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site/dist
       - name: Publicar
         id: deployment
         uses: actions/deploy-pages@v4
