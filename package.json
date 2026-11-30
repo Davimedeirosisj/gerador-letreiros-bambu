@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite site --base ./",
     "build": "vite build site --base ./ --outDir dist --emptyOutDir",
-    "test": "node --test test/production.test.js",
+    "test": "node --test test/*.test.js",
+    "cantinho": "node scripts/cantinho/build.mjs",
     "fatiar": "node scripts/fatiar.mjs"
   },
   "dependencies": {
