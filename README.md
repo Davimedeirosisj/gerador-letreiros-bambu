@@ -1,4 +1,4 @@
-# Gerador de Letreiros Bambu
+# PalavraLume — Gerador de Letreiros 3D
 
 [Abra o configurador](https://davimedeirosisj.github.io/gerador-letreiros-bambu/#configurador).
 

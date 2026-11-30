@@ -104,11 +104,11 @@ function manifestFor(plan) {
 
 async function manual(plan) {
   const pdf = await PDFDocument.create();
-  pdf.setTitle('Letreiros Bambu - Guia de produção');
+  pdf.setTitle('PalavraLume - Guia de produção');
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const width = 595, height = 842, margin = 42;
-  const dark = rgb(0.07, 0.16, 0.15), teal = rgb(0.03, 0.39, 0.34);
+  const dark = rgb(0.07, 0.17, 0.29), teal = rgb(0.95, 0.65, 0.17);
   const text = (s) => [...String(s).replace(/[–—]/g, '-')].map(c => {
     try { regular.encodeText(c); return c; } catch { return '?'; }
   }).join('');
@@ -117,7 +117,7 @@ async function manual(plan) {
     page = pdf.addPage([width, height]);
     page.drawRectangle({ x: margin, y: height-59, width: 27, height: 3, color: teal });
     page.drawText(title, { x: margin, y: height-86, size: 21, font: bold, color: dark });
-    page.drawText(`Letreiros Bambu  /  ${pdf.getPageCount()}`, { x: margin, y: 24, size: 9, font: regular, color: teal });
+    page.drawText(`PalavraLume  /  ${pdf.getPageCount()}`, { x: margin, y: 24, size: 9, font: regular, color: teal });
     y = height - 115;
   }
   function line(s, font = regular, size = 11) {
