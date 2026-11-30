@@ -1,4 +1,25 @@
-# Identidade visual PalavraLume
+# Identidade visual PalavraLume — Sinal (aprovada)
+
+A direção A / Sinal foi aprovada pelo usuário. Esta seção substitui a identidade inicial abaixo, mantida como histórico.
+
+- Slogan: **Dê forma ao que ilumina.**
+- Verde profundo: `#163C36` / RGB 22, 60, 54.
+- Cítrico: `#D9F268` / RGB 217, 242, 104.
+- Papel: `#F4F3EB` / RGB 244, 243, 235.
+- Símbolo: P geométrico com abertura diagonal e base que sugere L; duas formas preenchidas com furo real no P.
+- Assinatura: PalavraLume em Manrope ExtraBold, convertida em curvas nos arquivos da marca.
+- Interface: Manrope 400–800; DM Mono como apoio nas informações técnicas.
+- Coleções: Fé e presentes / Letras e luz. Configurador: PalavraLume Studio.
+- Arquivos oficiais e guia: `site/public/marca/` (publicado em `/marca/`).
+- CSS de identidade: `site/brand-sinal.css`.
+- Versões: horizontal, vertical, símbolo, nome e assinatura com slogan; verde, preto, branco e cítrico; avatar e ícones web.
+- Área livre: uma largura da haste do P (44 unidades da grade de 256), proporcional à marca.
+- Não usar texto cítrico pequeno sobre papel/branco. Botões cítricos usam texto verde.
+- Mínimos iniciais: símbolo 24 px (favicon dedicado em 16 px), horizontal 160 px, assinatura com slogan 320 px.
+- Para impressão, fazer prova com o perfil/material do fornecedor. Pantone não definido. Os SVG/PNG são RGB.
+- Não foram feitos testes físicos de recorte, impressão 3D ou iluminação. O kit contém arte de marca, não modelos de fabricação.
+
+## Histórico — identidade inicial substituída
 
 ## Essência
 

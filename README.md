@@ -1,5 +1,7 @@
 # PalavraLume — Gerador de Letreiros 3D
 
+**Dê forma ao que ilumina.** Identidade aprovada: Sinal (direção A). [Guia e kit da marca](https://davimedeirosisj.github.io/gerador-letreiros-bambu/marca/).
+
 [Abra o configurador](https://davimedeirosisj.github.io/gerador-letreiros-bambu/#configurador).
 
 O configurador processa texto, SVG e PNG monocromático no navegador. Ele mede os contornos, mantém a proporção quando ativada e traduz milímetros para centímetros ou metros. Dá para ajustar as medidas nos campos, pelo controle de largura, arrastando o canto ou usando uma pinça de dois dedos na prévia.

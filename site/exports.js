@@ -108,7 +108,7 @@ async function manual(plan) {
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const width = 595, height = 842, margin = 42;
-  const dark = rgb(0.07, 0.17, 0.29), teal = rgb(0.95, 0.65, 0.17);
+  const dark = rgb(22/255, 60/255, 54/255), teal = rgb(22/255, 60/255, 54/255);
   const text = (s) => [...String(s).replace(/[–—]/g, '-')].map(c => {
     try { regular.encodeText(c); return c; } catch { return '?'; }
   }).join('');
