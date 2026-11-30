@@ -36,6 +36,8 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: site/dist
+      - name: Aguardar registro do artefato
+        run: sleep 10
       - name: Publicar
         id: deployment
         uses: actions/deploy-pages@v4
